@@ -10,7 +10,7 @@
  *               > Version: New version > Deploy. The URL stays the same.
  *
  * Tabs:
- *   Roster   – every upcoming raid in columns: Tanks, Healers, Melee DPS, Ranged DPS, then Bench,
+ *   Roster   – every upcoming raid in columns: Tanks, Healers, Melee DPS, Ranged DPS, then Backup,
  *              Tentative and Can't make it. Drag a name into another column to change that
  *              player's role or status; the board follows within a minute.
  *   Signups  – the data, one row per character per raid. "Night" links a sign-up to its raid.
@@ -32,7 +32,7 @@ const SETTINGS = {
   // The weekly raids. day: 1 = Monday ... 7 = Sunday. The targets decide the open spots.
   raids: [
     { day: 5, name: 'Barrow Deeps', size: 10, tanks: 2, healers: 3, dps: 5 },
-    { day: 7, name: 'Hyjal Summit', size: 20, tanks: 3, healers: 5, dps: 12 }
+    { day: 7, name: 'Hyjal Summit', size: 20, tanks: 2, healers: 5, dps: 13 }
   ],
   rosterRows: 12,              // rows per raid in the Roster tab at least; a column that fills up gets more
   maxDaysAhead: 14,            // how far ahead people can sign up
@@ -61,7 +61,7 @@ const SIGNUP_COLUMNS = [
   { key: 'role', label: 'Role', width: 85, aliases: ['role'],
     note: 'Tank, Healer, Melee or Ranged: the Roster column they sit in.' },
   { key: 'status', label: 'Status', width: 115, aliases: ['status'],
-    note: 'I\'m in, Late, Tentative, Bench or Can\'t make it. Late still counts toward the raid; the others are listed apart.' },
+    note: 'I\'m in, Late, Tentative, Backup or Can\'t make it. Late still counts toward the raid; the others are listed apart.' },
   { key: 'note', label: 'Note', width: 260, aliases: ['note'] },
   { key: 'created', label: 'Signed up', width: 170, hidden: true, aliases: ['created', 'signed up'] },
   { key: 'updated', label: 'Changed', width: 170, hidden: true, aliases: ['updated', 'changed'] },
@@ -103,7 +103,7 @@ const ROSTER_COLUMNS = [
   { kind: 'role', role: 'healer', label: 'Healers', width: 150 },
   { kind: 'role', role: 'melee', label: 'Melee DPS', width: 150 },
   { kind: 'role', role: 'ranged', label: 'Ranged DPS', width: 150 },
-  { kind: 'status', status: 'bench', label: 'Bench', width: 140 },
+  { kind: 'status', status: 'bench', label: 'Backup', width: 140 },
   { kind: 'status', status: 'tentative', label: 'Tentative', width: 140 },
   { kind: 'status', status: 'absent', label: 'Can\'t make it', width: 140 }
 ];
@@ -115,7 +115,7 @@ const CLASS_NAMES = {
   rogue: 'Rogue', shaman: 'Shaman', warlock: 'Warlock', warrior: 'Warrior'
 };
 const ROLE_NAMES = { tank: 'Tank', healer: 'Healer', melee: 'Melee', ranged: 'Ranged' };
-const STATUS_NAMES = { in: 'I\'m in', late: 'Late', tentative: 'Tentative', bench: 'Bench', absent: 'Can\'t make it' };
+const STATUS_NAMES = { in: 'I\'m in', late: 'Late', tentative: 'Tentative', bench: 'Backup', absent: 'Can\'t make it' };
 const CLASSES = Object.keys(CLASS_NAMES);
 const ROLES = Object.keys(ROLE_NAMES);
 const STATUSES = Object.keys(STATUS_NAMES);
@@ -603,7 +603,7 @@ function statusId_(text) {
   if (!t) return 'in';
   if (t === 'late') return 'late';
   if (t === 'tentative' || t === 'maybe') return 'tentative';
-  if (t === 'bench' || t === 'benched' || t === 'standby') return 'bench';
+  if (t === 'backup' || t === 'bench' || t === 'benched' || t === 'standby') return 'bench'; // Bench is the old name
   if (t === 'cant make it' || t === 'absent' || t === 'absence' || t === 'out' || t === 'no') return 'absent';
   return 'in';
 }
@@ -999,7 +999,7 @@ function headcount_(n, info, needs) {
   if (!info) return { v: n + ' in', fc: LOOK.ink };
   const want = needsText_(needs);
   if (want) return { v: n + ' of ' + info.size + ' in. ' + want + '.', fc: LOOK.needs };
-  if (n > info.size) return { v: n + ' in for ' + info.size + ' spots. Move the extras to Bench.', fc: LOOK.needs };
+  if (n > info.size) return { v: n + ' in for ' + info.size + ' spots. Move the extras to Backup.', fc: LOOK.needs };
   return { v: n + ' of ' + info.size + ' in. Roster full.', fc: LOOK.ready };
 }
 

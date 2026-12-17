@@ -6,11 +6,11 @@ Sheet's **Settings** tab):
 | Night | Raid | Size | Tanks | Healers | DPS |
 |---|---|---|---|---|---|
 | Friday | Barrow Deeps | 10 | 2 | 3 | 5 |
-| Sunday | Hyjal Summit | 20 | 3 | 5 | 12 |
+| Sunday | Hyjal Summit | 20 | 2 | 5 | 13 |
 
 Each raid shows its line-up by role (tanks, healers, melee DPS, ranged DPS) against those targets,
-and, apart from it, who's on the bench, tentative or can't make it. People sign up with a status:
-**I'm in**, **Late**, **Tentative**, **Bench** or **Can't make it**. Officers arrange the roster by
+and, apart from it, who's on backup, tentative or can't make it. People sign up with a status:
+**I'm in**, **Late**, **Tentative**, **Backup** or **Can't make it**. Officers arrange the roster by
 dragging names around in the Google Sheet, and can move a raid, change its time or swap it for the
 other raid from there too. The board follows within a minute.
 
@@ -72,7 +72,7 @@ starts with `{"ok":true`.
 
 | Tab | What it's for |
 |---|---|
-| **Roster** | Arranging the raids. Every raid of this week and next, in columns: **Tanks**, **Healers**, **Melee DPS**, **Ranged DPS**, then **Bench**, **Tentative** and **Can't make it**. Drag names between columns to move people (see below). |
+| **Roster** | Arranging the raids. Every raid of this week and next, in columns: **Tanks**, **Healers**, **Melee DPS**, **Ranged DPS**, then **Backup**, **Tentative** and **Can't make it**. Drag names between columns to move people (see below). |
 | **Signups** | The data, one row per character per raid. Fix, edit or delete rows here. Technical columns (ID, timestamps, device) are hidden, Class, Role and Status have dropdowns, and the header has a filter. |
 | **Schedule** | One row per raid, this week and next: move a raid, change its time, swap it for the other raid, add a message (see below). |
 | **Settings** | When raids start (see below). |
@@ -93,7 +93,7 @@ signed up.
 
 - **Drag a name into Tanks, Healers, Melee DPS or Ranged DPS**, and that player is in the raid in
   that role.
-- **Drag a name into Bench, Tentative or Can't make it**, and that's their status now. Their role
+- **Drag a name into Backup, Tentative or Can't make it**, and that's their status now. Their role
   stays as it was, so dragging them back puts them where they were.
 - **Late players stay late** when you move them between roles. Delete "(late)" from the cell to mark
   someone on time, or type it after a name to mark them late.
@@ -105,7 +105,7 @@ signed up.
 - **Clearing a cell doesn't remove anyone.** To take someone off, delete their row in **Signups**,
   or drag them into Can't make it so everyone knows.
 - Everyone who's in shows, even past the raid size: the header then says "13 in for 10 spots. Move
-  the extras to Bench." Who sits out is up to the officers.
+  the extras to Backup." Who sits out is up to the officers.
 - **Every raid has 12 rows**, so each column holds 12 names: room for two groups on one night, such as
   two 10-man Barrow Deeps groups. When a column fills up, the raid gets more rows. `rosterRows` in
   `Code.gs` sets the number.
@@ -219,7 +219,7 @@ Juju Chill and the right protection potions are quick to add.
 - Every upcoming raid is open, this week and next, and people can sign up for several at once.
   A raid closes when it starts: at the start time in the **Settings** tab (20:30 server time,
   Europe/Berlin) unless the Schedule gives it another. The Sheet enforces this too, so a wrong phone clock can't get around it.
-- **I'm in** and **Late** count toward the raid. **Tentative**, **Bench** and **Can't make it** are
+- **I'm in** and **Late** count toward the raid. **Tentative**, **Backup** and **Can't make it** are
   listed under "Not in the line-up", so officers know where everyone stands. People change their
   own status later with **Change** on their sign-up.
 - Tapping an open spot ("Open healer spot", or "3 open DPS spots") opens the sign-up with only that
@@ -232,7 +232,7 @@ Juju Chill and the right protection potions are quick to add.
 - People in other time zones also see the start time in their own time.
 - **Sharing a line-up.** Under each raid's line-up, **Download as image** saves a picture of it to
   post in Discord or anywhere else: the raid, its date and start time, who's in by role with their
-  specs, open spots, the bench, tentative and can't make it, any message from the Schedule, and
+  specs, open spots, backups, tentative and can't make it, any message from the Schedule, and
   where to sign up. On phones the button says **Share as image** and opens the share sheet, so it
   can go straight into the Discord app. **Copy for Discord** copies the same line-up as a message,
   ready to paste (it stays under Discord's 2,000 characters by dropping specs if it must).
