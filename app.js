@@ -26,7 +26,7 @@
     { id: 'in', label: 'I’m in', hint: 'Ready at the start' },
     { id: 'late', label: 'Late', hint: 'Joining after the start' },
     { id: 'tentative', label: 'Tentative', hint: 'Not sure yet' },
-    { id: 'bench', label: 'Bench', hint: 'Happy to sit out if it’s full' },
+    { id: 'bench', label: 'Backup', hint: 'Ready to step in if a spot opens' },
     { id: 'absent', label: 'Can’t make it', hint: 'Letting the officers know' },
   ];
   const STATUS_IDS = STATUSES.map(function (s) { return s.id; });
@@ -605,13 +605,13 @@
     };
   }
 
-  /** Your best news for a raid, across your characters: in beats late beats bench, and so on. */
+  /** Your best news for a raid, across your characters: in beats late beats backup, and so on. */
   function myStatus(n) {
     const order = ['in', 'late', 'bench', 'tentative', 'absent'];
     const best = n.mine.slice().sort(function (a, b) { return order.indexOf(a.status) - order.indexOf(b.status); })[0];
     if (!best) return null;
     const text = {
-      in: 'You’re in', late: 'You’re in, late', bench: 'You’re on the bench', tentative: 'You’re tentative',
+      in: 'You’re in', late: 'You’re in, late', bench: 'You’re a backup', tentative: 'You’re tentative',
       absent: 'You can’t make it',
     }[best.status];
     return { status: best.status, text: text };
@@ -855,13 +855,13 @@
       icon('i-copy') + 'Copy for Discord</button></div>';
   }
 
-  /** Bench, tentative and can't make it: in the know, not in the line-up. */
+  /** Backup, tentative and can't make it: in the know, not in the line-up. */
   function othersHtml(n) {
-    const groups = [['bench', 'Bench'], ['tentative', 'Tentative'], ['absent', 'Can’t make it']]
+    const groups = [['bench', 'Backup'], ['tentative', 'Tentative'], ['absent', 'Can’t make it']]
       .filter(function (g) { return n.others[g[0]].length; });
     let html = '<section class="others"><h3 class="others-title">Not in the line-up</h3>';
     if (!groups.length) {
-      html += '<p class="others-note">' + (n.phase === 'done' ? 'Nobody.' : 'Nobody on the bench, tentative or away so far.') + '</p>';
+      html += '<p class="others-note">' + (n.phase === 'done' ? 'Nobody.' : 'Nobody on backup, tentative or away so far.') + '</p>';
     } else {
       html += groups.map(function (g) {
         const list = n.others[g[0]];
@@ -1319,7 +1319,7 @@
   function signedUpText(created, status) {
     const what = created.length === 1 ? raidAndDay(created[0].date) : created.length + ' raids';
     if (status === 'absent') return 'The officers know you can’t make ' + what + '.';
-    const how = { in: '', late: ', as late', tentative: ', as tentative', bench: ', for the bench' }[status] || '';
+    const how = { in: '', late: ', as late', tentative: ', as tentative', bench: ', as a backup' }[status] || '';
     return 'Signed up for ' + what + how + '.';
   }
 
@@ -1451,7 +1451,7 @@
     serif: '"Marcellus", "Palatino Linotype", Palatino, Georgia, serif',
     sans: '"Alegreya Sans", "Gill Sans", "Segoe UI", system-ui, sans-serif',
   };
-  const STATUS_WORD = { bench: 'Bench', tentative: 'Tentative', absent: 'Can’t make it' };
+  const STATUS_WORD = { bench: 'Backup', tentative: 'Tentative', absent: 'Can’t make it' };
 
   /** Phones (and anything with the system share sheet for files) share the image instead of saving it. */
   function canShareFiles() {
@@ -1795,7 +1795,7 @@
     }
     y = bottom + 8;
 
-    // Not in the line-up: bench, tentative and can't make it, by name
+    // Not in the line-up: backup, tentative and can't make it, by name
     const groups = ['bench', 'tentative', 'absent'].filter(function (g) { return n.others[g].length; });
     if (groups.length) {
       y += 22;
