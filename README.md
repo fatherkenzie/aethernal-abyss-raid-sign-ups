@@ -1,10 +1,11 @@
 # Explore the Abyss: raid sign-up board
 
-A sign-up board for the guild's weekly raids, both at 20:30 server time (officers change it in the
+A sign-up board for the guild's weekly raids, all at 20:30 server time (officers change it in the
 Sheet's **Settings** tab):
 
 | Night | Raid | Size | Tanks | Healers | DPS |
 |---|---|---|---|---|---|
+| Wednesday | Onyxia's Lair | 40 | 3 | 10 | 27 |
 | Friday | Barrow Deeps | 10 | 2 | 3 | 5 |
 | Sunday | Hyjal Summit | 20 | 2 | 5 | 13 |
 
