@@ -8,7 +8,7 @@ window.BOARD_CONFIG = {
 
   title: "Explore the Abyss",
   // {time} becomes the raids' start time, from the guild sheet's Settings tab.
-  tagline: "Weekly raids: Barrow Deeps on Fridays and Hyjal Summit on Sundays, both at {time} server time.",
+  tagline: "Weekly raids: Onyxia's Lair on Wednesdays, Barrow Deeps on Fridays and Hyjal Summit on Sundays, all at {time} server time.",
 
   // Shown before the sheet answers. After that the sheet wins: the start time comes from its
   // Settings tab, the raids and their sizes from the top of Code.gs.
@@ -16,6 +16,7 @@ window.BOARD_CONFIG = {
   startTime: "20:30",
   // day: 1 = Monday ... 7 = Sunday. tanks, healers and dps are the spots each raid aims to fill.
   raids: [
+    { day: 3, name: "Onyxia's Lair", size: 40, tanks: 3, healers: 10, dps: 27 },
     { day: 5, name: "Barrow Deeps", size: 10, tanks: 2, healers: 3, dps: 5 },
     { day: 7, name: "Hyjal Summit", size: 20, tanks: 2, healers: 5, dps: 13 }
   ],
