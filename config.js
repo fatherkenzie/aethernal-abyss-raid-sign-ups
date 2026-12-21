@@ -16,7 +16,7 @@ window.BOARD_CONFIG = {
   startTime: "20:30",
   // day: 1 = Monday ... 7 = Sunday. tanks, healers and dps are the spots each raid aims to fill.
   raids: [
-    { day: 3, name: "Onyxia's Lair", size: 40, tanks: 3, healers: 10, dps: 27 },
+    { day: 3, name: "Onyxia's Lair", size: 40, tanks: 2, healers: 10, dps: 28 },
     { day: 5, name: "Barrow Deeps", size: 10, tanks: 2, healers: 3, dps: 5 },
     { day: 7, name: "Hyjal Summit", size: 20, tanks: 2, healers: 5, dps: 13 }
   ],
