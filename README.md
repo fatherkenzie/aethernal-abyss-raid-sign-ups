@@ -5,7 +5,7 @@ Sheet's **Settings** tab):
 
 | Night | Raid | Size | Tanks | Healers | DPS |
 |---|---|---|---|---|---|
-| Wednesday | Onyxia's Lair | 40 | 3 | 10 | 27 |
+| Wednesday | Onyxia's Lair | 40 | 2 | 10 | 28 |
 | Friday | Barrow Deeps | 10 | 2 | 3 | 5 |
 | Sunday | Hyjal Summit | 20 | 2 | 5 | 13 |
 
