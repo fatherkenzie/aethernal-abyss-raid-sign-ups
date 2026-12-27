@@ -19,7 +19,8 @@
  *   Signups  – the data, one row per character per raid. "Night" links a sign-up to its raid.
  *   Schedule – one row per raid, this week and next. Change Date or Time to move a raid (its
  *              sign-ups move with it), Raid to run another one that night, or add a Message.
- *              Delete a row to put that raid back to normal.
+ *              Add a row with a Date and a Raid for an extra night. Delete a row to put that raid
+ *              back to normal.
  *   Settings – the raids' start time. Change it there and the board, the Schedule and the
  *              sign-up deadline follow.
  *   Consumables      – what each spec brings to raids: one block per class, one column per spec,
@@ -35,8 +36,8 @@ const SETTINGS = {
   // The weekly raids. day: 1 = Monday ... 7 = Sunday. The targets decide the open spots.
   raids: [
     { day: 3, name: 'Onyxia\'s Lair', size: 40, tanks: 2, healers: 10, dps: 28 },
-    { day: 5, name: 'Barrow Deeps', size: 10, tanks: 2, healers: 3, dps: 5 },
-    { day: 7, name: 'Hyjal Summit', size: 20, tanks: 2, healers: 5, dps: 13 }
+    { day: 4, name: 'Hyjal Summit', size: 20, tanks: 2, healers: 5, dps: 13 },
+    { day: 5, name: 'Barrow Deeps', size: 10, tanks: 2, healers: 3, dps: 5 }
   ],
   rosterRows: 12,              // rows per raid in the Roster tab at least; a column that fills up gets more
   maxDaysAhead: 14,            // how far ahead people can sign up
@@ -77,10 +78,11 @@ const SIGNUP_KEYS = SIGNUP_COLUMNS.map(function (c) { return c.key; });
 const SCHEDULE_COLUMNS = [
   { label: 'Run', width: 100, aliases: ['run'],
     note: 'The raid\'s regular night. Sign-ups are linked to it, so leave it as it is and change Date instead. ' +
-      'To add an extra raid, put its date here in a new row and pick the Raid.' },
+      'In a row you add, it fills itself in.' },
   { label: 'Date', width: 150, aliases: ['date'],
     note: 'Change this to move the raid to another day. Its sign-ups move with it. Double-click for a calendar. ' +
-      'To put a raid back to its regular night and time, delete its row.' },
+      'To put a raid back to its regular night and time, delete its row. ' +
+      'To add an extra raid, use the next empty row: a Date and a Raid are enough.' },
   { label: 'Time', width: 80, aliases: ['time'],
     note: 'Start time in server time, 24-hour, like 20:30. Sign-ups for this raid close at this time. ' +
       'New rows get the start time from the Settings tab; change it here to move just this raid.' },
@@ -89,7 +91,8 @@ const SCHEDULE_COLUMNS = [
   { label: 'Message', width: 340, aliases: ['message', 'note'],
     note: 'Optional. Shown at the top of this raid on the board.' }
 ];
-const SCHEDULE_HELP = 'To move a raid, change its Date or Time. Its sign-ups move with it.';
+const SCHEDULE_HELP = 'To move a raid, change its Date or Time. Its sign-ups move with it. ' +
+  'To add an extra one, fill in Date and Raid in the next empty row.';
 
 // The Settings tab: what officers can change without touching this script. Each row: a setting, its value.
 const SETTINGS_COLUMNS = [
@@ -513,7 +516,9 @@ function runsBetween_(from, to, schedule) {
     const run = runOf_(byKey[k]);
     if (run.date >= from && run.date <= to) out.push(run);
   });
-  for (let d = from; d <= to; d = addDays_(d, 1)) {
+  // A night that's over and has no row wasn't a raid: its row was deleted, or the raid days changed since.
+  const today = nowKey_().slice(0, 10);
+  for (let d = from > today ? from : today; d <= to; d = addDays_(d, 1)) {
     if (regularRaid_(d) && !byKey[d]) out.push(runOf_({ key: d }));
   }
   return out.sort(byRunTime_);
@@ -552,32 +557,84 @@ function problemMessage_(code) {
   return messages[code] || 'That night cannot be changed.';
 }
 
+/**
+ * An extra raid needs no more than a Date and a Raid: its Run, which links the sign-ups, and an empty
+ * Time are filled in here. The same goes for a copied row, once it has a Date of its own.
+ * Returns '' when that put the row on the board, what's still missing otherwise, or null for a row that
+ * has a Run of its own already (or one somebody is changing by hand: runEdited).
+ */
+function addExtraRaid_(sh, layout, row, runEdited) {
+  if (layout.key === -1 || layout.date === -1) return null;
+  const v = sh.getRange(row, 1, 1, sh.getLastColumn()).getValues()[0];
+  const tz = sheetTimeZone_();
+  const key = toDate_(v[layout.key], tz);
+  const others = readSchedule_().filter(function (r) { return r.row !== row; });
+  const original = key ? others.filter(function (r) { return r.key === key; })[0] : null;
+  if (key ? !original : runEdited) return null;
+
+  const typed = toText_(v[layout.date]);
+  const date = toDate_(v[layout.date], tz);
+  if (typed && !date) return 'Couldn’t read “' + typed.slice(0, 40) + '” as a date. Double-click the cell to pick one.';
+  if (original && (!date || date === original.date)) {
+    return 'This is a copy of row ' + original.row + '. Give it another Date, and it becomes an extra raid.';
+  }
+  if (!date) {
+    const begun = [layout.raid, layout.time, layout.message].some(function (c) { return c !== -1 && toText_(v[c]); });
+    return begun ? 'Give this raid a Date too, and it’s on the board.' : null;
+  }
+  const today = nowKey_().slice(0, 10);
+  if (date < today) {
+    const year = Number(date.slice(0, 4));
+    return fmtLong_(date) + ' ' + year + ' has already passed, so this raid isn’t on the board.' +
+      // "3 Jan" typed in December is last January to Google Sheets.
+      (daysBetween_(date, today) > 180 ? ' Type the year too, like ' + fmtShort_(date).slice(4) + ' ' + (year + 1) + '.' : '');
+  }
+  const taken = others.filter(function (r) { return r.key === date; })[0];
+  if (taken) {
+    const which = 'row ' + taken.row + (taken.raid ? ' (' + taken.raid + ')' : '');
+    return fmtLong_(date) + (taken.date === date
+      ? ' already has a raid, in ' + which + '. Change that row instead.'
+      : ' belongs to ' + which + ', which moved to ' + fmtLong_(taken.date) + ', so it can’t take another raid.');
+  }
+  sh.getRange(row, layout.key + 1).setValue(date); // a plain-text column, so it stays as written
+  if (layout.time !== -1 && !toText_(v[layout.time])) sh.getRange(row, layout.time + 1).setValue(startTime_());
+  return '';
+}
+
 /** After an officer edits the Schedule: says in the sheet what the change did, or what went wrong. */
 function explainScheduleEdit_(range) {
   const top = range.getRow();
   const rows = range.getNumRows();
   if (top + rows - 1 < 2) return; // the header row
-  if (top < 2 || rows > 1) {
-    scheduleToast_('Schedule updated. The board shows the changes within a minute.');
-    return;
-  }
   const sh = range.getSheet();
   const layout = scheduleLayout_(sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0]);
-  if (layout.date === -1) return;
   const first = range.getColumn() - 1;
   const touches = function (c) { return c !== -1 && c >= first && c < first + range.getNumColumns(); };
+  if (top < 2 || rows > 1) {
+    let missing = '';
+    const last = Math.min(top + rows - 1, sh.getLastRow());
+    for (let r = Math.max(2, top); r <= last; r++) missing = addExtraRaid_(sh, layout, r, touches(layout.key)) || missing;
+    scheduleToast_(missing || 'Schedule updated. The board shows the changes within a minute.');
+    return;
+  }
+  if (layout.date === -1) return;
+  const added = addExtraRaid_(sh, layout, top, touches(layout.key));
+  if (added) {
+    scheduleToast_(added);
+    return;
+  }
   const row = readSchedule_().filter(function (r) { return r.row === top; })[0];
-  if (touches(layout.key)) {
-    // A new row on a night without a regular raid, and without sign-ups yet: an extra raid.
-    if (row && !regularRaid_(row.key) && !readSignups_().some(function (x) { return x.date === row.key; })) {
+  if (added === '' || touches(layout.key)) {
+    // Without a regular raid that night, and without sign-ups yet, a Run typed by hand is an extra raid too.
+    if (row && (added === '' ||
+        (!regularRaid_(row.key) && !readSignups_().some(function (x) { return x.date === row.key; })))) {
       const extra = runOf_(row);
-      scheduleToast_('Extra raid on ' + fmtLong_(extra.date) + ' at ' + extra.time +
-        (extra.raid ? ': ' + extra.raid + '.' : '. Pick which raid in the Raid column.') +
-        ' The board shows it within a minute.');
+      scheduleToast_((regularRaid_(extra.key) ? 'Raid' : 'Extra raid') + ' on ' + fmtLong_(extra.date) + ' at ' + extra.time +
+        (extra.raid ? ': ' + extra.raid + '.' : '. Pick which raid in the Raid column.') + whenOnBoard_(extra));
       return;
     }
-    scheduleToast_('Run is the raid’s regular night and links its sign-ups. To move a raid, change its Date ' +
-      'instead. Ctrl+Z (⌘Z on a Mac) undoes this edit.');
+    scheduleToast_('Run links a raid to its sign-ups. To move a raid, change its Date instead. To add one, fill in ' +
+      'just its Date and Raid. Ctrl+Z (⌘Z on a Mac) undoes this edit.');
     return;
   }
   if (!row) return;
@@ -606,22 +663,26 @@ function explainScheduleEdit_(range) {
   const what = (run.raid || 'The raid') + ' (' + fmtLong_(run.key) + ')';
   let msg;
   if (run.date === run.key && run.time === startTime_()) {
-    msg = what + ' is back on its regular night, at ' + run.time + '.';
+    msg = regularRaid_(run.key)
+      ? what + ' is back on its regular night, at ' + run.time + '.'
+      : (run.raid || 'The raid') + ' is on ' + fmtLong_(run.date) + ' at ' + run.time + ' server time.';
   } else {
     msg = what + ' is now ' + (run.date === run.key ? 'at ' : 'on ' + fmtLong_(run.date) + ' at ') +
       run.time + ' server time.';
     const n = readSignups_().filter(function (s) { return s.date === run.key; }).length;
     if (n) msg += n === 1 ? ' Its sign-up moves with it.' : ' Its ' + n + ' sign-ups move with it.';
   }
+  scheduleToast_(msg + whenOnBoard_(run));
+}
+
+/** The end of a note about a raid: when the board shows it. */
+function whenOnBoard_(run) {
   const today = nowKey_().slice(0, 10);
-  if (nowKey_() >= run.date + 'T' + run.time) {
-    msg += ' That time has already passed, so sign-ups for this raid are closed.';
-  } else if (run.date > addDays_(addDays_(today, 1 - isoDay_(today)), 13)) {
-    msg += ' The board shows this week and next, so the raid appears there once its week comes up.';
-  } else {
-    msg += ' The board updates within a minute.';
+  if (nowKey_() >= run.date + 'T' + run.time) return ' That time has already passed, so sign-ups for this raid are closed.';
+  if (run.date > addDays_(addDays_(today, 1 - isoDay_(today)), 13)) {
+    return ' The board shows this week and next, so the raid appears there once its week comes up.';
   }
-  scheduleToast_(msg);
+  return ' The board updates within a minute.';
 }
 
 function scheduleToast_(msg) {
@@ -1573,7 +1634,7 @@ function announceTabs_(change) {
   if (what) SpreadsheetApp.getActiveSpreadsheet().toast(what, 'Sign-up board', 15);
 }
 
-/** Adds a Schedule row for every regular raid this week and next, so officers can just edit it. */
+/** Adds a Schedule row for every regular raid still to come this week and next, so officers can just edit it. */
 function ensureSchedule_() {
   const sh = tab_(SCHEDULE_TAB);
   if (!sh) return 0;
@@ -1586,7 +1647,7 @@ function ensureSchedule_() {
   const monday = addDays_(today, 1 - isoDay_(today));
   const width = Math.max(head.length, SCHEDULE_COLUMNS.length);
   const add = [];
-  for (let d = monday; d <= addDays_(monday, 13); d = addDays_(d, 1)) {
+  for (let d = today; d <= addDays_(monday, 13); d = addDays_(d, 1)) {
     const raid = regularRaid_(d);
     if (!raid || have[d]) continue;
     const row = [];
@@ -1838,7 +1899,7 @@ function styleSchedule_(sh) {
       .setHelpText('Pick a date: double-click the cell for a calendar.').build());
   sh.getRange(2, 4, rows, 1).setDataValidation(listRule_(SETTINGS.raids.map(function (r) { return r.name; })));
   sh.getRange('F1').setValue(SCHEDULE_HELP).setFontColor(LOOK.soft).setVerticalAlignment('middle');
-  sh.setColumnWidth(6, 400);
+  sh.setColumnWidth(6, 760);
   sh.setTabColor(LOOK.accent);
 }
 
