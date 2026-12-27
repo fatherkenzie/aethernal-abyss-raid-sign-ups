@@ -323,7 +323,7 @@
 
   /** Same answers as the sheet, kept in this browser. Used while config.js has no apiUrl. */
   function demoApi() {
-    const KEY = 'demo-raids-v1';
+    const KEY = 'demo-raids-v2';
     const monday = mondayOf(todayStr());
     let db = store.get(KEY, null);
     if (!db || db.monday !== monday || !Array.isArray(db.signups) || !Array.isArray(db.schedule)) {
@@ -467,14 +467,14 @@
         ['Mortivane'], ['Sylvra', 'tentative', 'Depends on the kids'], ['Morrok'], ['Rekka', 'bench', 'Happy to swap in'],
         ['Velka', 'absent', 'Away for the weekend'],
       ]),
-      // this Sunday, Hyjal Summit
-      raid(6, [
+      // this Thursday, Hyjal Summit
+      raid(3, [
         ['Bonecrusher'], ['Ironhide'], ['Mossbloom'], ['Lumen'], ['Kelthar'], ['Zaljira'], ['Kaja'], ['Morrok'], ['Tazgrim'],
         ['Sunblade'], ['Vexley'], ['Nyxa'], ['Drogath'], ['Starfall'], ['Umbra', 'late', 'About half an hour late'],
         ['Sylvra'], ['Rekka', 'tentative'], ['Velka', 'absent'], ['Grokmar', 'bench', 'Can tank if needed'],
       ]),
       raid(11, [['Grokmar'], ['Ashenveil'], ['Kaja'], ['Nyxa', 'tentative']]),
-      raid(13, [['Thunderhoof'], ['Mossbloom'], ['Drogath']])
+      raid(10, [['Thunderhoof'], ['Mossbloom'], ['Drogath']])
     );
     return {
       monday: monday,
@@ -483,7 +483,7 @@
       schedule: [
         { key: d(4), message: 'Summons from 20:15. Bring flasks and food.' },
         { key: d(11), date: d(12), message: 'Moved to Saturday: Friday clashes with the realm event.' },
-        { key: d(13), time: '19:30', message: 'Earlier start this week: the realm restarts at 23:00.' },
+        { key: d(10), time: '19:30', message: 'Earlier start this week: the realm restarts at 23:00.' },
       ],
     };
   }
