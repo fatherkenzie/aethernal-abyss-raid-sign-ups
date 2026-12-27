@@ -12,7 +12,10 @@
  * Tabs:
  *   Roster   – every upcoming raid in columns: Tanks, Healers, Melee DPS, Ranged DPS, then Backup,
  *              Tentative and Can't make it. Drag a name into another column to change that
- *              player's role or status; the board follows within a minute.
+ *              player's role or status; the board follows within a minute. Type a name in an empty
+ *              cell to add someone: it suggests everyone in Raiders.
+ *   Raiders  – everyone who raids with the guild, with class and spec. A name typed in the Roster
+ *              takes them from here, so it shows in the right colour on the board too.
  *   Signups  – the data, one row per character per raid. "Night" links a sign-up to its raid.
  *   Schedule – one row per raid, this week and next. Change Date or Time to move a raid (its
  *              sign-ups move with it), Raid to run another one that night, or add a Message.
@@ -42,6 +45,7 @@ const SETTINGS = {
 const RAID_DAYS = SETTINGS.raids.map(function (r) { return r.day; });
 
 const ROSTER_TAB = 'Roster';
+const RAIDERS_TAB = 'Raiders';
 const SIGNUPS_TAB = 'Signups';
 const SCHEDULE_TAB = 'Schedule';
 const SETTINGS_TAB = 'Settings';
@@ -108,19 +112,46 @@ const ROSTER_COLUMNS = [
   { kind: 'status', status: 'tentative', label: 'Tentative', width: 140 },
   { kind: 'status', status: 'absent', label: 'Can\'t make it', width: 140 }
 ];
-const ROSTER_HELP = 'Drag a name to another column to change their role or status; the board follows within a minute. ' +
-  'To take someone off, delete their row in Signups.';
+const ROSTER_HELP = 'Type a name in an empty cell and pick it from the list (everyone in Raiders). Drag a name to ' +
+  'change their role or status. To take someone off, delete their row in Signups.';
+const ROSTER_PICK_HELP = 'Start typing and pick a name from the list. Someone new? Add them to the Raiders tab first.';
+
+// The Raiders tab: everyone who raids with the guild.
+const RAIDER_COLUMNS = [
+  { label: 'Raider', width: 170, aliases: ['raider', 'name', 'character'],
+    note: 'The name as the Roster and the board show it. Change it here and their upcoming sign-ups follow.' },
+  { label: 'Class', width: 110, aliases: ['class'],
+    note: 'Also sets the colour of their name. Change it here and their upcoming sign-ups follow.' },
+  { label: 'Spec', width: 140, aliases: ['spec'],
+    note: 'What they usually raid as. Change it here and their upcoming sign-ups follow.' },
+  { label: 'In-game name', width: 190, aliases: ['in-game name', 'character in game'],
+    note: 'Optional, for when it isn\'t the name on the board. The Roster recognises it too when you type it.' }
+];
+const RAIDERS_HELP = 'The Roster suggests these names as you type, and takes class and spec from here. ' +
+  'To add someone new, add a row. Anyone who signs up on the board is added too.';
 
 const CLASS_NAMES = {
   druid: 'Druid', hunter: 'Hunter', mage: 'Mage', paladin: 'Paladin', priest: 'Priest',
   rogue: 'Rogue', shaman: 'Shaman', warlock: 'Warlock', warrior: 'Warrior'
+};
+// Each class's specs and the role they play, as in the board's config.js.
+const CLASS_SPECS = {
+  druid: { 'Balance': 'ranged', 'Feral (Bear)': 'tank', 'Feral (Cat)': 'melee', 'Restoration': 'healer' },
+  hunter: { 'Beast Mastery': 'ranged', 'Marksmanship': 'ranged', 'Survival': 'ranged' },
+  mage: { 'Arcane': 'ranged', 'Fire': 'ranged', 'Frost': 'ranged' },
+  paladin: { 'Holy': 'healer', 'Protection': 'tank', 'Retribution': 'melee' },
+  priest: { 'Discipline': 'healer', 'Holy': 'healer', 'Shadow': 'ranged' },
+  rogue: { 'Assassination': 'melee', 'Combat': 'melee', 'Subtlety': 'melee' },
+  shaman: { 'Elemental': 'ranged', 'Enhancement': 'melee', 'Restoration': 'healer' },
+  warlock: { 'Affliction': 'ranged', 'Demonology': 'ranged', 'Destruction': 'ranged' },
+  warrior: { 'Arms': 'melee', 'Fury': 'melee', 'Protection': 'tank' }
 };
 const ROLE_NAMES = { tank: 'Tank', healer: 'Healer', melee: 'Melee', ranged: 'Ranged' };
 const STATUS_NAMES = { in: 'I\'m in', late: 'Late', tentative: 'Tentative', bench: 'Backup', absent: 'Can\'t make it' };
 const CLASSES = Object.keys(CLASS_NAMES);
 const ROLES = Object.keys(ROLE_NAMES);
 const STATUSES = Object.keys(STATUS_NAMES);
-const LIMITS = { name: 24, spec: 24, note: 80, message: 200, datesPerRequest: 10, rangeDays: 42 };
+const LIMITS = { name: 24, spec: 24, note: 80, message: 200, datesPerRequest: 10, rangeDays: 42, raiders: 500 };
 
 // Colours for the sheet: the board's indigo and arcane blue, on a light page.
 const LOOK = {
@@ -165,13 +196,14 @@ function setup() {
     styleSettings_(ss.getSheetByName(SETTINGS_TAB));
     styleSignups_(ensureArchive_());
     styleRoster_(ensureRoster_());
+    styleRaiders_(ss.getSheetByName(RAIDERS_TAB));
     styleConsumables_(ss.getSheetByName(CONSUMABLES_TAB));
     styleConsumableItems_(ss.getSheetByName(CONSUMABLE_ITEMS_TAB));
     tidy_();
   } finally {
     if (lock) lock.releaseLock();
   }
-  return 'Ready: Roster, Signups, Schedule, Settings, Consumables and Archive are set up for raids.';
+  return 'Ready: Roster, Raiders, Signups, Schedule, Settings, Consumables and Archive are set up for raids.';
 }
 
 /** Adds the "Sign-up board" menu and brings the Roster up to date whenever the sheet is opened. */
@@ -190,8 +222,8 @@ function onOpen() {
 }
 
 /**
- * Officers work in the sheet: a drag in Roster moves a player, an edit in Signups or Schedule
- * changes the data. Either way the other tabs and the board follow.
+ * Officers work in the sheet: a drag or a typed name in Roster places a player, an edit in Raiders,
+ * Signups or Schedule changes the data. Either way the other tabs and the board follow.
  */
 function onEdit(e) {
   const range = e && e.range;
@@ -199,18 +231,29 @@ function onEdit(e) {
   forgetSettings_();
   try {
     if (name === ROSTER_TAB) {
-      withLock_(function () { syncRoster_({ prefer: range }); });
+      let plan = null;
+      const over = e.value ? toText_(e.oldValue) : ''; // the name another one was typed over
+      withLock_(function () { plan = syncRoster_({ prefer: range, typedOver: over }); });
+      if (plan) explainRosterEdit_(plan);
+    } else if (name === RAIDERS_TAB) {
+      followRaiders_(e);
     } else if (name === SIGNUPS_TAB) {
-      // A Role or Status just typed in Signups wins over a Roster move of the same player.
+      // A Role or Status just typed in Signups wins over a Roster move of the same player, and a row
+      // given another name takes that raider's class and spec.
       const skip = {};
+      const named = {};
       const left = range.getColumn();
-      if (left <= 7 && left + range.getNumColumns() - 1 >= 6) {
+      const placed = left <= 7 && left + range.getNumColumns() - 1 >= 6;
+      const renamed = left === 3 && range.getNumColumns() === 1;
+      if (placed || renamed) {
         const first = range.getRow();
         readSignups_().forEach(function (s) {
-          if (s.row >= first && s.row < first + range.getNumRows()) skip[s.id] = true;
+          if (s.row < first || s.row >= first + range.getNumRows()) return;
+          if (placed) skip[s.id] = true;
+          if (renamed && !s.owner) named[s.id] = true;
         });
       }
-      withLock_(function () { syncRoster_({ skipIds: skip }); });
+      withLock_(function () { syncRoster_({ skipIds: skip, namedIds: named }); });
     } else if (name === SCHEDULE_TAB) {
       try { explainScheduleEdit_(range); } catch (err) { console.error(err); }
       withLock_(function () { syncRoster_({}); });
@@ -264,11 +307,11 @@ function doPost(e) {
     try {
       ensureTabs_();
       // Officers' moves in the Roster come first, so a sign-up never undoes them.
-      let slots = {};
+      let grid = { slots: {}, strays: [] };
       try {
         const plan = planRoster_({});
         applyRoster_(plan);
-        slots = plan.slots;
+        grid = plan;
       } catch (err) {
         console.error(err);
       }
@@ -278,7 +321,7 @@ function doPost(e) {
       else if (body.action === 'remove') result = remove_(body);
       else throw fail_('bad_request', 'Unknown action.');
       SpreadsheetApp.flush();
-      afterWrite_(slots);
+      afterWrite_(grid);
       const payload = listPayload_(body.from, body.to, body.token);
       payload.result = result;
       return payload;
@@ -649,11 +692,15 @@ function rosterText_(s, peers) {
   return s.name + (bits.length ? ' (' + bits.join(', ') + ')' : '');
 }
 
-/** Reads a Roster cell: "Kaja", "Kaja (late)", "Kaja (Priest, late)" or "Kaja Priest". */
-function parseRosterCell_(text) {
+/**
+ * Reads a Roster cell: "Kaja", "Kaja (late)", "Kaja (Priest, late)" or "Kaja Priest".
+ * isName says whether a text is somebody's whole name, so a raider called "Frost Mage" keeps theirs.
+ */
+function parseRosterCell_(text, isName) {
   let name = String(text).trim();
   let cls = '';
   let late = false;
+  if (isName(name)) return { name: clean_(name, LIMITS.name), cls: cls, late: late };
   const m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(name);
   if (m) {
     name = m[1];
@@ -664,7 +711,7 @@ function parseRosterCell_(text) {
     });
   }
   const words = name.split(/\s+/);
-  if (!cls && words.length > 1 && CLASS_NAMES[words[words.length - 1].toLowerCase()]) {
+  if (!cls && words.length > 1 && CLASS_NAMES[words[words.length - 1].toLowerCase()] && !isName(name)) {
     cls = words.pop().toLowerCase();
     name = words.join(' ');
   }
@@ -674,6 +721,7 @@ function parseRosterCell_(text) {
 /**
  * The hidden column A of each Roster row: which raid the row belongs to and what the script last
  * wrote in its cells, so a name nobody touched can be told apart from one an officer moved there.
+ * A name that's still waiting for its raider has a "?" in front here, so it keeps being looked up.
  */
 function rosterMarker_(text) {
   if (text.charAt(0) === '[') {
@@ -691,20 +739,30 @@ function rosterMarker_(text) {
  * Compares the Roster tab with Signups. A name that's somewhere the script didn't put it is an
  * officer's move: it says where that player should be now. Names left where they were drawn change
  * nothing, so an edit made in Signups is never undone by an older Roster.
- * Returns the changes, names officers typed that match nobody yet, and where everyone sits
- * ("slots"), so a redraw keeps the grid as officers arranged it.
- *   prefer:  a range that was just edited; its cells win when a name appears twice (after a copy).
- *   skipIds: sign-ups just edited in Signups; their row wins over the grid.
+ * Returns the changes, the players officers typed in, the names nobody goes by ("strays"), and where
+ * everyone sits ("slots"), so a redraw keeps the grid as officers arranged it.
+ *   prefer:    a range that was just edited; its cells win when a name appears twice (after a copy).
+ *   typedOver: the name that was in that cell before, when another one was typed over it.
+ *   skipIds:   sign-ups just edited in Signups; their row wins over the grid.
+ *   namedIds:  sign-ups just given another name in Signups; class and spec follow it.
  */
 function planRoster_(opts) {
   const signups = readSignups_();
-  const plan = { changes: [], additions: [], slots: {}, signups: signups, values: null };
+  const raiders = readRaiders_();
+  const people = planPeople_(signups, raiders, opts.namedIds || {});
+  const plan = { changes: [], additions: [], swaps: [], strays: [], slots: {}, signups: signups, people: people, values: null };
   const sh = tab_(ROSTER_TAB);
   if (!sh || sh.getLastRow() < 1) return plan;
   const values = sh.getDataRange().getValues();
   plan.values = values;
   const prefer = opts.prefer || null;
   const skip = opts.skipIds || {};
+  const names = {};
+  signups.forEach(function (s) { names[s.name.toLowerCase()] = true; });
+  raiders.forEach(function (r) { names[r.name.toLowerCase()] = names[r.game.toLowerCase()] = true; });
+  const parse = function (text) {
+    return parseRosterCell_(text, function (name) { return names[name.toLowerCase()] === true; });
+  };
 
   // 1. Every name in the grid, with its raid and position. Marker rows start with "#"; rows an
   //    officer inserts have no marker and belong to the raid above.
@@ -725,24 +783,32 @@ function planRoster_(opts) {
       const text = toText_(values[i][c + 1]);
       if (!text) continue;
       cells.push({
-        key: key, col: c, slot: slot, row: i + 1, column: c + 2,
-        parsed: parseRosterCell_(text), same: text === (drawn.cells[c] || '')
+        key: key, col: c, slot: slot, row: i + 1, column: c + 2, text: text,
+        parsed: parse(text), same: text === (drawn.cells[c] || '')
       });
     }
     slot++;
   }
 
-  // 2. Match names to that raid's sign-ups.
+  // 2. Match names to that raid's sign-ups: by the name itself, else by the raider it means.
   const byRun = {};
   signups.forEach(function (s) { (byRun[s.date] = byRun[s.date] || []).push(s); });
-  const found = {};
-  cells.forEach(function (cell) {
-    const p = cell.parsed;
-    const list = (byRun[cell.key] || []).filter(function (s) {
+  const signedUp = function (key, p) {
+    const run = byRun[key] || [];
+    const list = run.filter(function (s) {
       return s.name.toLowerCase() === p.name.toLowerCase() && (!p.cls || s.class === p.cls);
     });
-    if (list.length === 1) (found[list[0].id] = found[list[0].id] || []).push(cell);
-    else if (!list.length) cell.unknown = true; // more than one match: ambiguous, so leave it alone
+    if (list.length) return { list: list, who: [] };
+    const who = matchRaiders_(raiders, p.name, p.cls);
+    return { list: who.length === 1 ? run.filter(function (s) { return people.who[s.id] === who[0]; }) : [], who: who };
+  };
+  const found = {};
+  cells.forEach(function (cell) {
+    const at = signedUp(cell.key, cell.parsed);
+    cell.who = at.who;
+    if (at.list.length === 1) (found[at.list[0].id] = found[at.list[0].id] || []).push(cell);
+    else cell.unknown = true;
+    if (at.list.length > 1) cell.who = at.list; // it could be either of them
   });
 
   // 3. Where each player should be: a moved copy wins over the old spot, the edited cell over both.
@@ -764,63 +830,90 @@ function planRoster_(opts) {
     plan.slots[s.id] = { key: pick.key, col: pick.col, slot: pick.slot };
     if (pick.same || skip[s.id] || !differs(pick)) return;
     const want = placementOf_(pick.col, pick.parsed.late, s);
-    plan.changes.push({ signup: s, role: want.role, status: want.status });
+    const usual = people.who[s.id] ? people.who[s.id].spec : '';
+    plan.changes.push({
+      signup: s, role: want.role, status: want.status,
+      spec: want.role === s.role ? s.spec : specFor_(s.class, want.role, s.spec, usual)
+    });
   });
 
-  // 4. Names that match nobody: an officer adding a player by hand (once per name and raid).
-  //    Only a single word counts as a name, so a remark typed into the grid adds nobody.
+  // 4. Names that match nobody on that raid: an officer adding a player by hand (once per name and raid).
+  //    Raiders brings the class and spec, or a class typed after the name ("Leafa Druid"). Without
+  //    either, the name stays in its cell, in red, until someone sorts it out.
   const added = {};
   cells.forEach(function (cell) {
-    const name = cell.parsed.name;
-    if (!cell.unknown || cell.same || !/^\p{L}{2,24}$/u.test(name)) return;
-    const id = cell.key + '|' + name.toLowerCase();
+    const p = cell.parsed;
+    if (!cell.unknown || cell.same || !p.name) return;
+    let r = cell.who.length === 1 ? cell.who[0] : null;
+    if (r && !r.class && p.cls) { // listed, but without a class so far
+      r.class = p.cls;
+      people.learned.push(r);
+    } else if (!cell.who.length && p.cls) { // someone new
+      r = raider_(0, p.name, p.cls, specFor_(p.cls, ROSTER_COLUMNS[cell.col].role || '', '', ''), '');
+      raiders.push(r);
+    }
+    if (r && r.class && !r.row && people.newcomers.indexOf(r) === -1) people.newcomers.push(r);
+    if (!r || !r.class) {
+      plan.strays.push({ key: cell.key, col: cell.col, slot: cell.slot, text: cell.text, who: cell.who, fresh: inPrefer(cell) });
+      return;
+    }
+    const id = cell.key + '|' + r.name.toLowerCase() + '|' + r.class;
     if (added[id]) return;
     added[id] = true;
-    plan.additions.push(cell);
+    cell.raider = r;
+    // A name typed over another one takes that player's place, unless they signed up themselves.
+    const before = opts.typedOver && inPrefer(cell) ? signedUp(cell.key, parse(opts.typedOver)).list : [];
+    const gone = before.length === 1 && !before[0].owner && !found[before[0].id] ? before[0] : null;
+    if (gone) plan.swaps.push({ signup: gone, cell: cell });
+    else plan.additions.push(cell);
   });
   return plan;
 }
 
-/** Writes a plan's changes to Signups. Returns how many sign-ups changed or were added. */
+/** Writes a plan's changes to Signups (and new faces to Raiders). Returns how many sign-ups changed or were added. */
 function applyRoster_(plan) {
-  if (!plan.changes.length && !plan.additions.length) return 0;
+  applyPeople_(plan.people);
+  if (!plan.changes.length && !plan.additions.length && !plan.swaps.length) return 0;
   const sh = tab_(SIGNUPS_TAB);
   const stamp = now_().toISOString();
   let n = 0;
+  const still = function (s) { // the row hasn't moved meanwhile
+    const here = sh.getRange(s.row, 1, 1, 3).getValues()[0];
+    return toText_(here[0]) === s.rawId && toText_(here[2]) === s.name;
+  };
   plan.changes.forEach(function (ch) {
     const s = ch.signup;
-    const here = sh.getRange(s.row, 1, 1, 3).getValues()[0];
-    if (toText_(here[0]) !== s.rawId || toText_(here[2]) !== s.name) return; // the row moved meanwhile
-    sh.getRange(s.row, 6, 1, 2).setValues([[ROLE_NAMES[ch.role] || '', STATUS_NAMES[ch.status]]]);
+    if (!still(s)) return;
+    sh.getRange(s.row, 5, 1, 3).setValues([[safe_(ch.spec), ROLE_NAMES[ch.role] || '', STATUS_NAMES[ch.status]]]);
     sh.getRange(s.row, 10).setValue(stamp);
     n++;
   });
-  plan.additions.forEach(function (cell) {
-    const p = cell.parsed;
-    // The same player on another raid lends class and spec.
-    const donor = plan.signups.filter(function (s) {
-      return s.name.toLowerCase() === p.name.toLowerCase() && (!p.cls || s.class === p.cls);
-    }).sort(byCreated_).pop();
-    const cls = p.cls || (donor ? donor.class : '');
-    const place = placementOf_(cell.col, p.late, donor || { role: '' });
+  const row = function (cell) {
+    const r = cell.raider;
+    const place = placementOf_(cell.col, cell.parsed.late, { role: roleOf_(r.class, r.spec) });
     const id = Utilities.getUuid();
-    sh.appendRow(rowValues_({
-      id: id, date: cell.key, name: p.name, class: CLASS_NAMES[cls] || '',
-      spec: donor && donor.class === cls ? donor.spec : '', role: ROLE_NAMES[place.role] || '',
-      status: STATUS_NAMES[place.status], note: '', created: stamp, updated: stamp, owner: ''
-    }));
     plan.slots[id] = { key: cell.key, col: cell.col, slot: cell.slot };
     n++;
+    return rowValues_({
+      id: id, date: cell.key, name: r.name, class: CLASS_NAMES[r.class], spec: specFor_(r.class, place.role, r.spec, ''),
+      role: ROLE_NAMES[place.role] || '', status: STATUS_NAMES[place.status], note: '', created: stamp, updated: stamp, owner: ''
+    });
+  };
+  plan.swaps.forEach(function (swap) {
+    if (still(swap.signup)) sh.getRange(swap.signup.row, 1, 1, SIGNUP_KEYS.length).setValues([row(swap.cell)]);
   });
+  plan.additions.forEach(function (cell) { sh.appendRow(row(cell)); });
   return n;
 }
 
-/** Applies the officers' moves, then redraws the Roster. Call it holding the lock. */
+/** Applies the officers' moves, then redraws the Roster. Call it holding the lock. Returns what it did. */
 function syncRoster_(opts) {
+  try { ensureRaiders_(); } catch (err) { console.error(err); }
   assignIds_();
   const plan = planRoster_(opts || {});
   applyRoster_(plan);
-  buildRoster_(plan.slots);
+  buildRoster_(plan);
+  return plan;
 }
 
 /**
@@ -829,15 +922,52 @@ function syncRoster_(opts) {
  */
 function pickUpRosterMoves_() {
   const plan = planRoster_({});
+  const people = plan.people;
   const stale = plan.changes.length || plan.additions.length ||
-    !rosterIsCurrent_(plan.values, rosterLayout_(plan.slots, plan.signups).rows);
+    people.fixes.length || people.newcomers.length || people.learned.length ||
+    !rosterIsCurrent_(plan.values, rosterLayout_(plan.slots, plan.signups, plan.strays).rows);
   if (stale) withLock_(function () { syncRoster_({}); }, 1500);
 }
 
-/** Redraws the Roster tab. Everyone keeps the cell officers put them in (slots). */
-function buildRoster_(slots) {
-  const layout = rosterLayout_(slots || {}, readSignups_());
+/** Redraws the Roster tab. Everyone keeps the cell officers put them in (slots), and so do names nobody goes by. */
+function buildRoster_(grid) {
+  const layout = rosterLayout_(grid.slots, readSignups_(), grid.strays);
   paintRoster_(ensureRoster_(), layout.rows, layout.borders);
+}
+
+/** After a name is typed in the Roster: says why nobody was added, or whose place they took. */
+function explainRosterEdit_(plan) {
+  const odd = plan.strays.filter(function (t) { return t.fresh; });
+  const list = function (texts) { return texts.map(function (t) { return '“' + t + '”'; }).join(', '); };
+  let msg = '';
+  if (odd.length === 1) msg = strayText_(odd[0]);
+  else if (odd.length) {
+    msg = 'Nobody in the Raiders tab goes by ' + list(odd.slice(0, 3).map(function (t) { return t.text; })) +
+      (odd.length > 3 ? ' and ' + (odd.length - 3) + ' more' : '') +
+      '. Pick names from the list, or add them to Raiders with their class and spec.';
+  } else if (plan.swaps.length) {
+    msg = plan.swaps[0].cell.raider.name + ' took ' + plan.swaps[0].signup.name + '’s place.';
+  }
+  if (msg) SpreadsheetApp.getActiveSpreadsheet().toast(msg, 'Roster', odd.length ? 12 : 5);
+}
+
+/** Why a name in the Roster isn't on the board (yet), and what to do about it. */
+function strayText_(stray) {
+  const who = stray.who || [];
+  if (who.length === 1) {
+    return who[0].name + ' has no class in the Raiders tab yet. Pick it there and they join this raid.';
+  }
+  if (who.length > 1) {
+    const same = who.every(function (r) { return r.name.toLowerCase() === who[0].name.toLowerCase(); });
+    if (same) {
+      return 'There’s more than one ' + who[0].name + '. Add the class: “' + who[0].name + ' ' + CLASS_NAMES[who[0].class] + '”.';
+    }
+    const names = who.slice(0, 4).map(function (r) { return r.name; });
+    return '“' + stray.text + '” could be ' + names.slice(0, -1).join(', ') + ' or ' + names[names.length - 1] +
+      '. Pick one from the list.';
+  }
+  return 'Nobody in the Raiders tab goes by “' + stray.text + '”, so they’re not on the board. Pick a name from the list, ' +
+    'or add them to Raiders with their class and spec.';
 }
 
 /** True when the grid already shows what a redraw would (the time of the last update aside). */
@@ -853,16 +983,17 @@ function rosterIsCurrent_(values, rows) {
 
 /**
  * What the Roster shows: one block per upcoming raid, this week and next. Kept cells first, then
- * new sign-ups in the first free cell of their column. Returns rows of cells ({ v, bg, fc, ... }).
+ * new sign-ups in the first free cell of their column. Returns rows of cells ({ v, bg, fc, ... });
+ * pick says how a cell suggests names: with an arrow, as you type, or for the name that's in it.
  */
-function rosterLayout_(slots, signups) {
+function rosterLayout_(slots, signups, strays) {
   const today = nowKey_().slice(0, 10);
   const monday = addDays_(today, 1 - isoDay_(today));
   const runs = runsBetween_(today, addDays_(monday, 13), readSchedule_());
   const W = ROSTER_COLUMNS.length + 1;
   const rows = [];
   const borders = [];
-  const blank = function () { return { v: '', bg: LOOK.white, fc: LOOK.ink, fw: 'normal', fs: 'normal', size: 10, note: '' }; };
+  const blank = function () { return { v: '', bg: LOOK.white, fc: LOOK.ink, fw: 'normal', fs: 'normal', size: 10, note: '', pick: '' }; };
   const row = function (marker, fill) {
     const cells = [];
     for (let i = 0; i < W; i++) cells.push(Object.assign(blank(), fill || {}));
@@ -887,6 +1018,12 @@ function rosterLayout_(slots, signups) {
       const at = slots[s.id];
       if (at && at.key === run.key && at.col === col && !grid[col][at.slot]) grid[col][at.slot] = s;
       else later.push(s);
+    });
+    strays.forEach(function (t) {
+      if (t.key !== run.key) return;
+      let i = t.slot;
+      while (grid[t.col][i]) i++;
+      grid[t.col][i] = { stray: t };
     });
     later.forEach(function (s) {
       const col = columnOf_(s);
@@ -928,21 +1065,28 @@ function rosterLayout_(slots, signups) {
     });
 
     const first = rows.length + 1;
+    const next = {}; // columns that already have their arrow
     for (let i = 0; i < height; i++) {
       const cells = row('');
       ROSTER_COLUMNS.forEach(function (def, c) {
         const s = grid[c][i];
         const cell = cells[c + 1];
-        if (s) {
+        if (s && s.stray) {
+          const text = s.stray.text;
+          Object.assign(cell, { v: text, mark: '?' + text, fc: LOOK.needs, fs: 'italic', note: strayText_(s.stray), pick: 'name' });
+        } else if (s) {
+          const text = rosterText_(s, entries);
           Object.assign(cell, {
-            v: rosterText_(s, entries), fc: CLASS_INK[s.class] || LOOK.ink, fs: s.status === 'late' ? 'italic' : 'normal',
-            note: rosterNote_(s)
+            v: text, fc: CLASS_INK[s.class] || LOOK.ink, fs: s.status === 'late' ? 'italic' : 'normal',
+            note: rosterNote_(s), pick: text === s.name ? 'name' : ''
           });
-        } else if (c < 2 && i < targets[c]) {
-          cell.bg = LOOK.open; // an open tank or healer spot
+        } else {
+          cell.pick = next[c] ? 'type' : 'arrow';
+          next[c] = true;
+          if (c < 2 && i < targets[c]) cell.bg = LOOK.open; // an open tank or healer spot
         }
       });
-      cells[0].v = JSON.stringify([run.key].concat(cells.slice(1).map(function (cell) { return cell.v; })));
+      cells[0].v = JSON.stringify([run.key].concat(cells.slice(1).map(function (cell) { return cell.mark || cell.v; })));
     }
     borders.push([first - 1, height + 1]);
   });
@@ -987,6 +1131,13 @@ function paintRoster_(sh, rows, borders) {
   range.setBackgrounds(pick('bg')).setFontColors(pick('fc')).setFontWeights(pick('fw'))
     .setFontStyles(pick('fs')).setFontSizes(pick('size')).setNotes(pick('note'));
   range.setVerticalAlignment('middle');
+  try {
+    const rules = rosterRules_();
+    sh.getRange(1, 1, sh.getMaxRows(), W).clearDataValidations();
+    range.setDataValidations(rows.map(function (cells) { return cells.map(function (c) { return rules[c.pick] || null; }); }));
+  } catch (err) {
+    console.error(err); // a Roster without suggestions still works
+  }
   // a line between the raid (left) and everyone else (right)
   borders.forEach(function (b) {
     sh.getRange(b[0], 6, b[1], 1).setBorder(null, true, null, null, null, null, LOOK.rule,
@@ -1019,14 +1170,378 @@ function byCreated_(a, b) {
 }
 
 /* ------------------------------------------------------------------ */
+/* The Raiders tab: who's who                                           */
+/* ------------------------------------------------------------------ */
+
+/** Names compare without case, accents, spaces or signs: "SilverFox" is Silver Fox, "Bjorn" is Björn. */
+function nameKey_(name) {
+  return String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+}
+
+/** row: their row in the Raiders tab, or 0 for someone who isn't in it yet. game: their in-game name, if it's another one. */
+function raider_(row, name, cls, spec, game) {
+  const names = [name, game].filter(Boolean);
+  const words = [];
+  names.forEach(function (n) {
+    n.split(/[^\p{L}\p{M}\p{N}]+/u).forEach(function (w) { if (w) words.push(nameKey_(w)); });
+  });
+  const keys = names.map(nameKey_);
+  return { row: row, name: name, class: cls, spec: spec, game: game, keys: keys, starts: keys.concat(words) };
+}
+
+function raiderColumns_(sh) {
+  return columnsOf_(sh.getRange(1, 1, 1, Math.max(RAIDER_COLUMNS.length, sh.getLastColumn())).getValues()[0], RAIDER_COLUMNS);
+}
+
+/** Everyone in the Raiders tab. A class it can't read counts as none, and so does another class's spec. */
+function readRaiders_() {
+  const sh = tab_(RAIDERS_TAB);
+  if (!sh || sh.getLastRow() < 2) return [];
+  const values = sh.getDataRange().getValues();
+  const at = columnsOf_(values[0], RAIDER_COLUMNS);
+  const out = [];
+  for (let i = 1; i < values.length; i++) {
+    const cell = function (c) { return clean_(toText_(values[i][at[c]]), 60); };
+    const name = clean_(cell(0), LIMITS.name);
+    if (!name) continue;
+    const cls = classIdOf_(cell(1));
+    out.push(raider_(i + 1, name, cls, specName_(cls, cell(2)), cell(3)));
+  }
+  return out;
+}
+
+/**
+ * Who a typed name means: the raider with exactly that name; else with the same one bar case, accents,
+ * spaces and signs, or with that in-game name; else whose name, or a word in it, starts with it ("Silv"
+ * or "Fox" for Silver Fox). A class narrows it down. One raider back means it's them, several that it
+ * could be any of those.
+ */
+function matchRaiders_(raiders, name, cls) {
+  const text = clean_(name, LIMITS.name).toLowerCase();
+  const key = nameKey_(text);
+  if (!text) return [];
+  const tests = [
+    function (r) { return r.name.toLowerCase() === text; },
+    function (r) { return key && r.keys.indexOf(key) !== -1; },
+    function (r) { return key.length > 2 && r.starts.some(function (k) { return k.indexOf(key) === 0; }); }
+  ];
+  for (let i = 0; i < tests.length; i++) {
+    const hits = raiders.filter(function (r) { return (!cls || !r.class || r.class === cls) && tests[i](r); });
+    // Listed twice is still one raider: the first row counts, or the one with a class.
+    if (hits.length) {
+      return hits.filter(function (r, a) {
+        return !hits.some(function (o, b) {
+          return a !== b && o.name.toLowerCase() === r.name.toLowerCase() && (o.class === r.class ? b < a : !r.class);
+        });
+      });
+    }
+  }
+  const short = text.replace(/[\s\/|-]+\p{L}\.?$/u, ''); // Raid-Helper's "Silver Fox / F."
+  return short && short !== text ? matchRaiders_(raiders, short, cls) : [];
+}
+
+/** One of the class's specs, the way the dropdown writes it ("fury" is Fury), or '' for anything else. */
+function specName_(cls, text) {
+  const t = String(text || '').toLowerCase();
+  return Object.keys(CLASS_SPECS[cls] || {}).filter(function (s) { return s.toLowerCase() === t; })[0] || '';
+}
+
+/** The role a spec plays, or '' for one the script doesn't know. */
+function roleOf_(cls, spec) {
+  return (CLASS_SPECS[cls] || {})[spec] || '';
+}
+
+/**
+ * The spec someone plays in a role: the one they have if it fits, else their usual one, else the only one
+ * their class has for it (a Druid among the tanks is Feral (Bear), a Paladin among the healers Holy).
+ */
+function specFor_(cls, role, spec, usual) {
+  if (!role || roleOf_(cls, spec) === role) return spec;
+  if (usual && roleOf_(cls, usual) === role) return usual;
+  const fits = Object.keys(CLASS_SPECS[cls] || {}).filter(function (s) { return CLASS_SPECS[cls][s] === role; });
+  return fits.length === 1 ? fits[0] : spec;
+}
+
+/**
+ * Squares the sign-ups with the Raiders tab, in both directions:
+ *   fixes     – a sign-up without a class or spec takes them from Raiders, with the name as it's written
+ *               there; so does one that officers just gave another name in Signups (namedIds).
+ *   newcomers – someone who signed up for a raid to come and isn't in Raiders yet is added to it.
+ *   learned   – a raider listed without a class or spec takes them from a sign-up.
+ * who links each sign-up's id to its raider. Changes signups and raiders to match what it returns.
+ */
+function planPeople_(signups, raiders, namedIds) {
+  const people = { fixes: [], newcomers: [], learned: [], who: {} };
+  const listed = !!tab_(RAIDERS_TAB) && raiders.length < LIMITS.raiders;
+  const ahead = upcomingRaids_();
+  const seat = function (s) { return s.date + '|' + s.name.toLowerCase() + '|' + s.class; };
+  const taken = {};
+  signups.forEach(function (s) { taken[seat(s)] = s.id; });
+  signups.forEach(function (s) {
+    const cls = CLASS_NAMES[s.class] ? s.class : '';
+    const renamed = namedIds[s.id] === true;
+    const hits = matchRaiders_(raiders, s.name, renamed ? '' : cls);
+    if (hits.length > 1 || (!hits.length && !cls)) return;
+    const spec = specName_(cls, s.spec);
+    const r = hits[0] || raider_(0, clean_(s.name, LIMITS.name), cls, spec, '');
+    people.who[s.id] = r;
+    if (!hits.length) raiders.push(r);
+    if (!r.row && listed && ahead(s.date) && people.newcomers.indexOf(r) === -1) people.newcomers.push(r);
+    if (!hits.length) return;
+    if (cls && !renamed && (!r.class || (!r.spec && spec && r.class === cls))) {
+      r.class = cls;
+      r.spec = r.spec || spec;
+      if (r.row && people.learned.indexOf(r) === -1) people.learned.push(r);
+    }
+    const bare = renamed || !cls;
+    if (!r.class || (!bare && s.spec)) return;
+    const next = { date: s.date, name: bare ? r.name : s.name, class: bare ? r.class : cls };
+    if (taken[seat(next)] && taken[seat(next)] !== s.id) return; // they're on that raid already
+    next.role = s.role || roleOf_(next.class, r.spec);
+    next.spec = specFor_(next.class, next.role, r.spec, '');
+    if (next.name === s.name && next.class === s.class && next.spec === s.spec && next.role === s.role) return;
+    people.fixes.push({ signup: s, before: s.name });
+    Object.assign(s, next);
+    taken[seat(s)] = s.id;
+  });
+  return people;
+}
+
+/** Tells by its key whether a raid is still to come (today counts). */
+function upcomingRaids_() {
+  const today = nowKey_().slice(0, 10);
+  const dates = {};
+  readSchedule_().forEach(function (r) { if (!dates[r.key]) dates[r.key] = r.date; });
+  return function (key) { return (dates[key] || key) >= today; };
+}
+
+/** Writes what planPeople_ found to Signups and Raiders. */
+function applyPeople_(people) {
+  const sh = tab_(SIGNUPS_TAB);
+  people.fixes.forEach(function (fix) {
+    const s = fix.signup;
+    const here = sh.getRange(s.row, 1, 1, 3).getValues()[0];
+    if (toText_(here[0]) !== s.rawId || toText_(here[2]) !== fix.before) return; // the row moved meanwhile
+    sh.getRange(s.row, 3, 1, 4).setValues([[safe_(s.name), CLASS_NAMES[s.class], safe_(s.spec), ROLE_NAMES[s.role] || '']]);
+  });
+  try {
+    writeRaiders_(people.newcomers.concat(people.learned));
+  } catch (err) {
+    console.error(err); // a protected Raiders tab, say, doesn't hold up the Roster
+  }
+}
+
+/** Adds newcomers below the last raider, and fills in the class and spec of those listed without. */
+function writeRaiders_(list) {
+  const sh = list.length ? tab_(RAIDERS_TAB) : null;
+  if (!sh) return;
+  const at = raiderColumns_(sh);
+  let free = sh.getLastRow() + 1;
+  list.forEach(function (r) {
+    if (r.row && clean_(toText_(sh.getRange(r.row, at[0] + 1).getValue()), LIMITS.name) !== r.name) return; // the row moved meanwhile
+    if (!r.row) {
+      r.row = free++;
+      if (r.row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 20);
+      sh.getRange(r.row, at[0] + 1).setValue(safe_(r.name));
+    }
+    sh.getRange(r.row, at[1] + 1).setValue(CLASS_NAMES[r.class]);
+    sh.getRange(r.row, at[2] + 1).setValue(safe_(r.spec)).setDataValidation(specRule_(r.class, r.spec));
+  });
+}
+
+/**
+ * After an edit in Raiders: a changed name, class or spec goes to that raider's upcoming sign-ups that still
+ * had the old one, and names waiting in the Roster (in red) find their player.
+ */
+function followRaiders_(e) {
+  const range = e.range;
+  const sh = range.getSheet();
+  const top = Math.max(2, range.getRow());
+  const count = range.getRow() + range.getNumRows() - top;
+  if (count < 1) return;
+  const at = raiderColumns_(sh);
+  const single = range.getNumRows() === 1 && range.getNumColumns() === 1;
+  const field = single ? at.indexOf(range.getColumn() - 1) : -1; // 0: name, 1: class, 2: spec
+  const before = toText_(e.oldValue);
+  let r = null;
+  let twin = null;
+  let done = { changed: 0, held: 0 };
+  let plan = null;
+  withLock_(function () {
+    const raiders = readRaiders_();
+    const specs = [];
+    for (let i = top; i < top + count; i++) {
+      const x = raiders.filter(function (one) { return one.row === i; })[0];
+      specs.push([x ? specRule_(x.class, x.spec) : specRule_('', '')]);
+    }
+    sh.getRange(top, at[2] + 1, count, 1).setDataValidations(specs);
+    r = raiders.filter(function (x) { return x.row === top; })[0] || null;
+    if (r && field === 0) {
+      twin = raiders.filter(function (x) { return x !== r && x.keys[0] === r.keys[0] && (!x.class || !r.class || x.class === r.class); })[0];
+    }
+    if (r && field === 1 && r.class) range.setValue(CLASS_NAMES[r.class]); // "warrior" is Warrior
+    if (r && field === 2 && r.spec) range.setValue(safe_(r.spec));
+    if (r && before && field >= 0 && field < 3) done = retouchSignups_(r, field, before);
+    plan = syncRoster_({});
+  });
+  let msg = '';
+  const back = plan ? plan.people.newcomers : [];
+  const typed = toText_(e.value);
+  if (r && typed && field === 1 && !classIdOf_(typed)) msg = '“' + typed + '” isn’t a class. Pick one from the list.';
+  else if (r && typed && field === 2 && r.class && !r.spec) msg = '“' + typed + '” isn’t a ' + CLASS_NAMES[r.class] + ' spec. Pick one from the list.';
+  else if (twin) msg = r.name + ' is already on the list, in row ' + twin.row + '.';
+  else if (!r && back.length) {
+    msg = back.map(function (x) { return x.name; }).join(', ') + (back.length === 1 ? ' is' : ' are') +
+      ' signed up for a raid, so they’re on the list again. Take them off the raid in Signups first.';
+  } else if (plan && plan.additions.length) {
+    const names = plan.additions.map(function (cell) { return cell.raider.name; });
+    msg = names.join(', ') + (names.length === 1 ? ' is' : ' are') + ' in the Roster now.';
+  } else if (done.changed) {
+    msg = 'Changed in ' + done.changed + (done.changed === 1 ? ' upcoming sign-up' : ' upcoming sign-ups') + ' too.';
+  }
+  if (done.held) {
+    msg += (msg ? ' ' : '') + r.name + ' still has another role in ' + done.held + (done.held === 1 ? ' upcoming raid' : ' upcoming raids') +
+      '. Drag them to the right column in the Roster and their spec follows.';
+  }
+  if (msg) SpreadsheetApp.getActiveSpreadsheet().toast(msg, 'Raiders', 8);
+}
+
+/**
+ * Passes a changed name (field 0), class (1) or spec (2) on to the raider's upcoming sign-ups that had the old one.
+ * held counts those whose role that spec doesn't play: the Roster decides roles, so they keep theirs.
+ */
+function retouchSignups_(r, field, before) {
+  const done = { changed: 0, held: 0 };
+  const sh = tab_(SIGNUPS_TAB);
+  if (!sh) return done;
+  const ahead = upcomingRaids_();
+  const old = before.toLowerCase();
+  readSignups_().forEach(function (s) {
+    if (!ahead(s.date)) return;
+    if (s.name.toLowerCase() !== (field === 0 ? old : r.name.toLowerCase())) return;
+    const next = { name: s.name, class: s.class, spec: s.spec };
+    if (field === 0) {
+      if (s.class && r.class && s.class !== r.class) return; // someone else by that name
+      next.name = r.name;
+    } else if (field === 1) {
+      if (!r.class || s.class !== classIdOf_(before)) return;
+      next.class = r.class;
+      if (!roleOf_(r.class, s.spec)) next.spec = specFor_(r.class, s.role, r.spec, '');
+    } else {
+      if (!r.spec || s.class !== r.class || s.spec.toLowerCase() !== old) return;
+      next.spec = specFor_(r.class, s.role, r.spec, '');
+      if (next.spec !== r.spec) done.held++;
+    }
+    if (next.name === s.name && next.class === s.class && next.spec === s.spec) return;
+    sh.getRange(s.row, 3, 1, 3).setValues([[safe_(next.name), CLASS_NAMES[next.class] || '', safe_(next.spec)]]);
+    done.changed++;
+  });
+  return done;
+}
+
+/** Adds the Raiders tab next to the Roster when it's missing, or empty: everyone who signed up for a raid so far. */
+function ensureRaiders_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(RAIDERS_TAB);
+  if ((sh && sh.getLastRow() > 0) || needsMigration_()) return false;
+  if (!sh) {
+    const names = ss.getSheets().map(function (x) { return x.getName(); });
+    sh = ss.insertSheet(RAIDERS_TAB, names.indexOf(ROSTER_TAB) + 1);
+  }
+  const people = {};
+  [ARCHIVE_TAB, SIGNUPS_TAB].forEach(function (name) {
+    const from = ss.getSheetByName(name);
+    if (!from || from.getLastRow() < 2) return;
+    from.getRange(2, 3, from.getLastRow() - 1, 3).getValues().forEach(function (v) {
+      const who = clean_(toText_(v[0]), LIMITS.name);
+      const cls = classIdOf_(toText_(v[1]));
+      if (who && cls) people[who.toLowerCase() + '|' + cls] = [who, CLASS_NAMES[cls], specName_(cls, toText_(v[2])), ''];
+    });
+  });
+  const rows = Object.keys(people).sort().map(function (k) { return cleanRow_(people[k]); });
+  sh.getRange('A:D').setNumberFormat('@');
+  sh.getRange(1, 1, rows.length + 1, RAIDER_COLUMNS.length).setValues([labels_(RAIDER_COLUMNS)].concat(rows));
+  styleRaiders_(sh);
+  return true;
+}
+
+/** Only styles the standard layout (Raider, Class, Spec, In-game name), so a hand-made one is left alone. */
+function styleRaiders_(sh) {
+  if (!sh || !headerMatches_(sh, RAIDER_COLUMNS)) return;
+  const cols = RAIDER_COLUMNS.length;
+  if (sh.getMaxColumns() <= cols) sh.insertColumnsAfter(sh.getMaxColumns(), cols + 1 - sh.getMaxColumns());
+  sh.getRange(1, 1, 1, cols).setValues([labels_(RAIDER_COLUMNS)]);
+  styleHeader_(sh, RAIDER_COLUMNS);
+  RAIDER_COLUMNS.forEach(function (c, i) { sh.getRange(1, i + 1).setNote(c.note); });
+  const rows = Math.max(1, sh.getMaxRows() - 1);
+  sh.getRange('A:D').setNumberFormat('@');
+  sh.getBandings().forEach(function (b) { b.remove(); });
+  sh.getRange(2, 1, rows, cols).applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY, false, false)
+    .setFirstRowColor(LOOK.white)
+    .setSecondRowColor(LOOK.band);
+  sh.getRange(2, 1, rows, cols).setVerticalAlignment('middle');
+  sh.getRange(2, 1, rows, 1).setFontWeight('bold');
+  sh.getRange(2, 2, rows, 1).setDataValidation(listRule_(CLASSES.map(function (k) { return CLASS_NAMES[k]; })));
+  sh.getRange(2, 3, rows, 1).setDataValidation(specRule_('', ''));
+  readRaiders_().forEach(function (r) {
+    if (r.class && !r.spec) sh.getRange(r.row, 3).setDataValidation(specRule_(r.class, ''));
+  });
+  // Name and class in the class colour, whoever adds or changes a row.
+  sh.setConditionalFormatRules(CLASSES.map(function (k) {
+    return SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$B2="' + CLASS_NAMES[k] + '"')
+      .setFontColor(CLASS_INK[k]).setRanges([sh.getRange(2, 1, rows, 2)]).build();
+  }));
+  const help = sh.getRange(1, cols + 1);
+  const there = toText_(help.getValue());
+  if (!there || there.slice(0, 20) === RAIDERS_HELP.slice(0, 20)) { // not over a column officers added
+    help.setValue(RAIDERS_HELP).setFontColor(LOOK.soft).setWrap(true).setVerticalAlignment('middle');
+    sh.setColumnWidth(cols + 1, 520);
+    sh.setRowHeight(1, 36);
+  }
+  if (!sh.getFilter()) sh.getRange(1, 1, sh.getMaxRows(), cols).createFilter();
+  sh.setTabColor(LOOK.accent);
+}
+
+/**
+ * The Spec dropdown of a row in Raiders: just the class's specs while one still has to be picked. After that it
+ * lists every spec, because dropdowns stay put when officers sort the tab and would flag the wrong rows.
+ */
+function specRule_(cls, spec) {
+  const all = {};
+  (CLASS_SPECS[cls] && !roleOf_(cls, spec) ? [cls] : CLASSES).forEach(function (k) {
+    Object.keys(CLASS_SPECS[k]).forEach(function (s) { all[s] = true; });
+  });
+  return listRule_(Object.keys(all).sort());
+}
+
+/**
+ * How cells suggest the names in Raiders. type: as you type; arrow: the same, with an arrow that shows where the
+ * next name goes; name: for a cell with somebody in it. Another text is allowed, so "(late)" and new names work.
+ */
+function rosterRules_() {
+  const sh = tab_(RAIDERS_TAB);
+  if (!sh) return {};
+  const names = sh.getRange(2, raiderColumns_(sh)[0] + 1, Math.max(1, sh.getMaxRows() - 1), 1);
+  const rule = function (arrow) {
+    return SpreadsheetApp.newDataValidation().requireValueInRange(names, arrow).setAllowInvalid(true);
+  };
+  return {
+    arrow: rule(true).setHelpText(ROSTER_PICK_HELP).build(),
+    type: rule(false).setHelpText(ROSTER_PICK_HELP).build(),
+    name: rule(false).build()
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* Tidying: schedule, archive, tabs, styles                             */
 /* ------------------------------------------------------------------ */
 
 /** After a sign-up changes: tidy and redraw. A problem here never fails the sign-up itself. */
-function afterWrite_(slots) {
+function afterWrite_(grid) {
   try { ensureSchedule_(); } catch (err) { console.error(err); }
   try { archivePast_(); } catch (err) { console.error(err); }
-  try { buildRoster_(slots); } catch (err) { console.error(err); }
+  try { applyPeople_(planPeople_(readSignups_(), readRaiders_(), {})); } catch (err) { console.error(err); }
+  try { buildRoster_(grid); } catch (err) { console.error(err); }
 }
 
 /** Fills in the Schedule, archives last week, applies Roster moves and redraws. Hold the lock. */
@@ -1051,6 +1566,7 @@ function announceTabs_(change) {
       'Drag names in the Roster tab to move players.',
     created: 'New Schedule tab, with a row for every raid this week and next. To move a raid, change its Date or Time.',
     settings: 'New Settings tab, with the raids’ start time. Change it there and the board and the Schedule follow.',
+    raiders: 'New Raiders tab, with everyone’s class and spec. The Roster now suggests these names as you type.',
     consumables: 'New tabs: Consumables, with what each class and spec brings to raids, and Consumable items, ' +
       'with what each item does. Edit them and the board follows.'
   }[change];
@@ -1144,7 +1660,8 @@ function cleanRow_(row) {
 
 /**
  * Creates missing tabs and moves an older dungeon setup over to raids. Returns what it changed.
- * A problem with the consumables tabs never stands in the way of a sign-up; setup (strict) reports it.
+ * A problem with the settings, raiders or consumables tabs never stands in the way of a sign-up; setup
+ * (strict) reports it.
  */
 function ensureTabs_(strict) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -1165,6 +1682,12 @@ function ensureTabs_(strict) {
   }
   try {
     if (ensureSettings_() && !change) change = 'settings';
+  } catch (err) {
+    if (strict) throw err;
+    console.error(err);
+  }
+  try {
+    if (ensureRaiders_() && !change) change = 'raiders';
   } catch (err) {
     if (strict) throw err;
     console.error(err);
@@ -1287,6 +1810,8 @@ function styleSignups_(sh) {
     .setFirstRowColor(LOOK.white)
     .setSecondRowColor(LOOK.band);
   body.setVerticalAlignment('middle');
+  const suggest = sh.getName() === SIGNUPS_TAB ? rosterRules_().name : null;
+  if (suggest) sh.getRange(2, 3, rows, 1).setDataValidation(suggest);
   sh.getRange(2, 4, rows, 1).setDataValidation(listRule_(CLASSES.map(function (k) { return CLASS_NAMES[k]; })));
   sh.getRange(2, 6, rows, 1).setDataValidation(listRule_(ROLES.map(function (k) { return ROLE_NAMES[k]; })));
   sh.getRange(2, 7, rows, 1).setDataValidation(listRule_(STATUSES.map(function (k) { return STATUS_NAMES[k]; })));
