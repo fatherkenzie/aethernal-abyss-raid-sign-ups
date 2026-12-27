@@ -19,8 +19,8 @@
  *   Signups  – the data, one row per character per raid. "Night" links a sign-up to its raid.
  *   Schedule – one row per raid, this week and next. Change Date or Time to move a raid (its
  *              sign-ups move with it), Raid to run another one that night, or add a Message.
- *              Add a row with a Date and a Raid for an extra night. Delete a row to put that raid
- *              back to normal.
+ *              Add a row with a Date and a Raid for an extra night, or pick "No raid" to skip
+ *              one. Delete a row to put that raid back to normal.
  *   Settings – the raids' start time. Change it there and the board, the Schedule and the
  *              sign-up deadline follow.
  *   Consumables      – what each spec brings to raids: one block per class, one column per spec,
@@ -87,12 +87,13 @@ const SCHEDULE_COLUMNS = [
     note: 'Start time in server time, 24-hour, like 20:30. Sign-ups for this raid close at this time. ' +
       'New rows get the start time from the Settings tab; change it here to move just this raid.' },
   { label: 'Raid', width: 160, aliases: ['raid'],
-    note: 'Which raid runs that night. Pick another one to swap it for this week only.' },
+    note: 'Which raid runs that night. Pick another one to swap it for this week only, or “No raid” to skip the night.' },
   { label: 'Message', width: 340, aliases: ['message', 'note'],
     note: 'Optional. Shown at the top of this raid on the board.' }
 ];
 const SCHEDULE_HELP = 'To move a raid, change its Date or Time. Its sign-ups move with it. ' +
-  'To add an extra one, fill in Date and Raid in the next empty row.';
+  'To add an extra one, fill in Date and Raid in the next empty row. To skip one, pick “No raid”.';
+const NO_RAID = 'No raid'; // in the Raid column: that night is skipped
 
 // The Settings tab: what officers can change without touching this script. Each row: a setting, its value.
 const SETTINGS_COLUMNS = [
@@ -474,7 +475,7 @@ function raidInfo_(name) {
   return SETTINGS.raids.filter(function (r) { return r.name.toLowerCase() === n; })[0] || null;
 }
 
-/** A raid's actual date and time: its Schedule row if there is one, otherwise its regular night. */
+/** A raid's actual date and time: its Schedule row if there is one, otherwise its regular night. off: skipped. */
 function runOf_(r) {
   const regular = regularRaid_(r.key);
   return {
@@ -482,7 +483,8 @@ function runOf_(r) {
     date: r.date || r.key,
     time: r.time || startTime_(),
     raid: r.raid || (regular ? regular.name : ''),
-    message: r.message || ''
+    message: r.message || '',
+    off: /^(no raid|none|off|cancell?ed)$/i.test(r.raid || '')
   };
 }
 
@@ -499,10 +501,13 @@ function publicRun_(run) {
   };
 }
 
-/** The raid with this key, or null if there's no such raid. */
+/** The raid with this key, or null if there's no such raid (or it's skipped). */
 function runForKey_(key, schedule) {
   const row = schedule.filter(function (r) { return r.key === key; })[0];
-  if (row) return runOf_(row);
+  if (row) {
+    const run = runOf_(row);
+    return run.off ? null : run;
+  }
   if (isDate_(key) && regularRaid_(key)) return runOf_({ key: key });
   return null;
 }
@@ -514,7 +519,7 @@ function runsBetween_(from, to, schedule) {
   const out = [];
   Object.keys(byKey).forEach(function (k) {
     const run = runOf_(byKey[k]);
-    if (run.date >= from && run.date <= to) out.push(run);
+    if (!run.off && run.date >= from && run.date <= to) out.push(run);
   });
   // A night that's over and has no row wasn't a raid: its row was deleted, or the raid days changed since.
   const today = nowKey_().slice(0, 10);
@@ -629,7 +634,8 @@ function explainScheduleEdit_(range) {
     if (row && (added === '' ||
         (!regularRaid_(row.key) && !readSignups_().some(function (x) { return x.date === row.key; })))) {
       const extra = runOf_(row);
-      scheduleToast_((regularRaid_(extra.key) ? 'Raid' : 'Extra raid') + ' on ' + fmtLong_(extra.date) + ' at ' + extra.time +
+      if (extra.off) scheduleToast_(skipNote_(extra));
+      else scheduleToast_((regularRaid_(extra.key) ? 'Raid' : 'Extra raid') + ' on ' + fmtLong_(extra.date) + ' at ' + extra.time +
         (extra.raid ? ': ' + extra.raid + '.' : '. Pick which raid in the Raid column.') + whenOnBoard_(extra));
       return;
     }
@@ -639,6 +645,10 @@ function explainScheduleEdit_(range) {
   }
   if (!row) return;
   const run = runOf_(row);
+  if (run.off) {
+    if (touches(layout.raid) || touches(layout.date)) scheduleToast_(skipNote_(run));
+    return;
+  }
   if (touches(layout.raid)) {
     if (!run.raid) return;
     const info = raidInfo_(run.raid);
@@ -673,6 +683,14 @@ function explainScheduleEdit_(range) {
     if (n) msg += n === 1 ? ' Its sign-up moves with it.' : ' Its ' + n + ' sign-ups move with it.';
   }
   scheduleToast_(msg + whenOnBoard_(run));
+}
+
+/** What "No raid" does to a night. */
+function skipNote_(run) {
+  const n = readSignups_().filter(function (s) { return s.date === run.key; }).length;
+  return 'No raid on ' + fmtLong_(run.date) + '. The night leaves the board within a minute' +
+    (n ? ', and ' + (n === 1 ? 'its sign-up is' : 'its ' + n + ' sign-ups are') + ' kept' : '') +
+    '. Pick a raid to bring it back.';
 }
 
 /** The end of a note about a raid: when the board shows it. */
@@ -1897,7 +1915,7 @@ function styleSchedule_(sh) {
     .setNumberFormat('ddd d mmm yyyy')
     .setDataValidation(SpreadsheetApp.newDataValidation().requireDate().setAllowInvalid(true)
       .setHelpText('Pick a date: double-click the cell for a calendar.').build());
-  sh.getRange(2, 4, rows, 1).setDataValidation(listRule_(SETTINGS.raids.map(function (r) { return r.name; })));
+  sh.getRange(2, 4, rows, 1).setDataValidation(listRule_(SETTINGS.raids.map(function (r) { return r.name; }).concat(NO_RAID)));
   sh.getRange('F1').setValue(SCHEDULE_HELP).setFontColor(LOOK.soft).setVerticalAlignment('middle');
   sh.setColumnWidth(6, 760);
   sh.setTabColor(LOOK.accent);

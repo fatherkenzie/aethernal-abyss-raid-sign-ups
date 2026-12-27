@@ -9,15 +9,15 @@ Sheet's **Settings** tab):
 | Thursday | Hyjal Summit | 20 | 2 | 5 | 13 |
 | Friday | Barrow Deeps | 10 | 2 | 3 | 5 |
 
-Need another night to finish one? Add it in the Sheet's **Schedule** tab: a date and a raid are enough
-(see [Add an extra raid](#add-an-extra-raid)).
+Need another night to finish one, or a week without one? The Sheet's **Schedule** tab does both (see
+[Add an extra raid, or skip one](#add-an-extra-raid-or-skip-one)).
 
 Each raid shows its line-up by role (tanks, healers, melee DPS, ranged DPS) against those targets,
 and, apart from it, who's on backup, tentative or can't make it. People sign up with a status:
 **I'm in**, **Late**, **Tentative**, **Backup** or **Can't make it**. Officers arrange the roster by
 dragging or typing names in the Google Sheet, which suggests everyone who raids with the guild, and can
-move a raid, change its time, swap it for another one or add an extra night from there too. The board
-follows within a minute.
+move a raid, change its time, swap it, skip it or add an extra night from there too. The board follows
+within a minute.
 
 **Raid consumables** has a page of its own (`consumables.html`) showing what each class and spec
 brings: flask, elixirs, Jujus, food, weapon buffs, potions and the rest, with the items that are new
@@ -80,7 +80,7 @@ starts with `{"ok":true`.
 | **Roster** | Arranging the raids. Every raid of this week and next, in columns: **Tanks**, **Healers**, **Melee DPS**, **Ranged DPS**, then **Backup**, **Tentative** and **Can't make it**. Drag names between columns to move people, or type one to add someone (see below). |
 | **Raiders** | Everyone who raids with the guild, with class and spec. The Roster suggests these names (see below). |
 | **Signups** | The data, one row per character per raid. Fix, edit or delete rows here. Technical columns (ID, timestamps, device) are hidden, Character suggests the names in Raiders, Class, Role and Status have dropdowns, and the header has a filter. |
-| **Schedule** | One row per raid, this week and next: move a raid, change its time, swap it for another one, add an extra night or a message (see below). |
+| **Schedule** | One row per raid, this week and next: move a raid, change its time, swap it, skip it, add an extra night or a message (see below). |
 | **Settings** | When raids start (see below). |
 | **Consumables** | What each class and spec brings to raids: a block per class, a column per spec (see below). |
 | **Consumable items** | Every item once, with what it does, its type and a tick for new in Forever. |
@@ -170,7 +170,7 @@ In **Schedule**, every raid still to come this week and next already has a row:
 - Leave **Run** as it is. It's the raid's regular night, and it's what links the sign-ups.
 - A raid moved more than two weeks ahead leaves the board until its week comes up.
 
-### Add an extra raid
+### Add an extra raid, or skip one
 
 When a raid needs another night, say Sunday for Hyjal Summit or Monday for Barrow Deeps, use the next
 empty row of **Schedule**: fill in **Date** and pick the **Raid**. Run and Time fill themselves in, and the
@@ -180,6 +180,10 @@ raid is open for sign-ups like any other.
   like `3 Jan 2027`: without it, Google Sheets takes this year's.
 - Copying a raid's row works too. Give the copy its own Date.
 - To call the extra raid off, delete its row.
+
+To skip a regular raid, pick **No raid** in its Raid column. The night leaves the board and the Roster, and
+anyone signed up is kept. Pick a raid again to bring it back. Deleting the row doesn't skip a regular raid:
+it puts the raid back to normal.
 
 ### When raids start: the Settings tab
 
