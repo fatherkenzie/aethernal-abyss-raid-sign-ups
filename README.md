@@ -12,8 +12,9 @@ Sheet's **Settings** tab):
 Each raid shows its line-up by role (tanks, healers, melee DPS, ranged DPS) against those targets,
 and, apart from it, who's on backup, tentative or can't make it. People sign up with a status:
 **I'm in**, **Late**, **Tentative**, **Backup** or **Can't make it**. Officers arrange the roster by
-dragging names around in the Google Sheet, and can move a raid, change its time or swap it for the
-other raid from there too. The board follows within a minute.
+dragging or typing names in the Google Sheet, which suggests everyone who raids with the guild, and can
+move a raid, change its time or swap it for the other raid from there too. The board follows within a
+minute.
 
 **Raid consumables** has a page of its own (`consumables.html`) showing what each class and spec
 brings: flask, elixirs, Jujus, food, weapon buffs, potions and the rest, with the items that are new
@@ -45,8 +46,8 @@ sign-ups that are saved only in your own browser.
 4. In the toolbar, pick the function **setup** and press **Run**.
    Google asks for permission the first time: **Review permissions** → choose your account →
    **Advanced** → **Go to … (unsafe)** → **Allow**. ("Unsafe" only means Google hasn't reviewed
-   your own script.) This creates the **Roster**, **Signups**, **Schedule**, **Consumables**,
-   **Consumable items** and **Archive** tabs.
+   your own script.) This creates the **Roster**, **Raiders**, **Signups**, **Schedule**,
+   **Consumables**, **Consumable items** and **Archive** tabs.
 5. Click **Deploy → New deployment**. Click the gear next to "Select type" and choose **Web app**.
    - Execute as: **Me**
    - Who has access: **Anyone**
@@ -73,8 +74,9 @@ starts with `{"ok":true`.
 
 | Tab | What it's for |
 |---|---|
-| **Roster** | Arranging the raids. Every raid of this week and next, in columns: **Tanks**, **Healers**, **Melee DPS**, **Ranged DPS**, then **Backup**, **Tentative** and **Can't make it**. Drag names between columns to move people (see below). |
-| **Signups** | The data, one row per character per raid. Fix, edit or delete rows here. Technical columns (ID, timestamps, device) are hidden, Class, Role and Status have dropdowns, and the header has a filter. |
+| **Roster** | Arranging the raids. Every raid of this week and next, in columns: **Tanks**, **Healers**, **Melee DPS**, **Ranged DPS**, then **Backup**, **Tentative** and **Can't make it**. Drag names between columns to move people, or type one to add someone (see below). |
+| **Raiders** | Everyone who raids with the guild, with class and spec. The Roster suggests these names (see below). |
+| **Signups** | The data, one row per character per raid. Fix, edit or delete rows here. Technical columns (ID, timestamps, device) are hidden, Character suggests the names in Raiders, Class, Role and Status have dropdowns, and the header has a filter. |
 | **Schedule** | One row per raid, this week and next: move a raid, change its time, swap it for the other raid, add a message (see below). |
 | **Settings** | When raids start (see below). |
 | **Consumables** | What each class and spec brings to raids: a block per class, a column per spec (see below). |
@@ -85,7 +87,7 @@ starts with `{"ok":true`.
 The **Sign-up board** menu (next to Help) has **Refresh roster**, in case it ever looks out of
 date, and **Tidy up the tabs**, which reapplies the layout if something got messed up.
 
-### Arrange the roster: drag names in the Roster tab
+### Arrange the roster: drag or type names in the Roster tab
 
 Each raid has a header with its headcount and what it still needs ("8 of 10 in. Needs a healer and
 1 DPS."), then its columns. Open tank and healer spots are tinted. Names are in class colours, late
@@ -98,9 +100,19 @@ signed up.
   stays as it was, so dragging them back puts them where they were.
 - **Late players stay late** when you move them between roles. Delete "(late)" from the cell to mark
   someone on time, or type it after a name to mark them late.
-- **Type a name into an empty cell** to add someone who told you in Discord. Someone who's already
-  signed up for another raid brings their class and spec along. For someone new, add the class:
-  `Leafa Druid`. Dragging a name into another raid's block adds them there too.
+- **Type a name into an empty cell** to add someone who told you in Discord. As you type, the cell
+  suggests everyone in the **Raiders** tab. Pick a name and they join with their class and spec, in the
+  right colour. The arrow marks the next free cell, but every empty one suggests names. Dragging a name
+  into another raid's block adds them there too.
+- **Short names and in-game names work too,** when only one raider fits: `SilverFox`, `Silv` or `Fox` for
+  Silver Fox. You can also paste a whole column of names.
+- **A name nobody goes by stays in its cell in red,** and isn't on the board. Hover it to see why. Pick
+  the right name from the list, or add them to **Raiders** and they join on their own. For someone new you
+  can also type the class after the name: `Leafa Druid`.
+- **Typing over a name replaces that player.** Someone who signed up on the board themselves isn't taken off that
+  way: they move to the next free cell.
+- **Another role can mean another spec.** When a class has just one spec for the role you put someone in,
+  they get it: a Paladin among the healers is Holy, a Druid among the tanks Feral (Bear).
 - **The order is yours.** Names stay in the cells you put them in; new sign-ups take the first free
   cell of their column.
 - **Clearing a cell doesn't remove anyone.** To take someone off, delete their row in **Signups**,
@@ -113,6 +125,24 @@ signed up.
 
 The board shows each move within a minute. If two officers drag at the very same moment, one move
 can snap back; drag it again.
+
+### Who's who: the Raiders tab
+
+**Raiders** has a row for everyone who raids with the guild:
+
+| Raider | Class | Spec | In-game name |
+|---|---|---|---|
+| Silver Fox | Hunter | Marksmanship | Silver Foxglove |
+| Leafa | Druid | Restoration |  |
+
+- **To add someone,** add a row with their name, class and spec. Anyone who signs up on the board is added
+  on their own.
+- **Change a name, class or spec here** and that raider's sign-ups for upcoming raids follow. Past raids
+  keep what they had, and so does a sign-up you gave another spec for one night in **Signups**.
+- **In-game name** is optional, for when it isn't the name on the board. The Roster recognises it when
+  someone types it.
+- **When someone leaves,** delete their row, and the Roster stops suggesting them.
+- The order is yours: sort or filter the tab as you like.
 
 ### Move a raid, change its time, or swap it
 
@@ -154,8 +184,9 @@ Change **Value** (typed like `20:30`, `20.30` or `8:30pm`) and:
 - A raid moved more than two weeks ahead leaves the board until its week comes up.
 
 **Fix or remove anyone's sign-up** in **Signups**: edit the row, or delete it. **Add someone by
-hand** there too: Night (the raid's regular night, as in the Schedule's Run column), Character,
-Class, Spec, Role and Status. Nobody can edit a row added by hand from the board, only from the Sheet.
+hand** there too: Night (the raid's regular night, as in the Schedule's Run column) and Character. Pick
+the name from the list, and class, spec and role fill themselves in; add a Status if they aren't simply
+in. Nobody can edit a row added by hand from the board, only from the Sheet.
 
 ### Raid consumables: the Consumables and Consumable items tabs
 
@@ -249,7 +280,7 @@ Juju Chill and the right protection potions are quick to add.
 | Raids: nights, names, sizes and role targets | `apps-script/Code.gs` → `SETTINGS.raids`, and the same list in `config.js` → `raids` (shown before the Sheet answers) |
 | Time zone, Roster title | `apps-script/Code.gs` → `SETTINGS` (and `timeZone` in `config.js`) |
 | Rows per raid in the Roster | `apps-script/Code.gs` → `SETTINGS.rosterRows` (12; more appear when a column fills up) |
-| Classes, specs, colours | `config.js` → `classes` |
+| Classes, specs, colours | `config.js` → `classes`, and `CLASS_SPECS` in `apps-script/Code.gs` |
 | Raid consumables | The **Consumables** and **Consumable items** tabs (see above). `consumables.js` only sets what a new Sheet starts with. |
 | Background art | `img/abyss-wide.webp` for landscape screens and `img/abyss-tall.webp` for phones (a crop centred on the giant). Replace them with files of the same names, or change the paths in `styles.css` (`body::before`). |
 | Colours | `styles.css` → `:root`: the glass, the arcane blue for everything you can press, ember for notices and late, mint for "you're in", and a colour per status |
@@ -258,7 +289,8 @@ Juju Chill and the right protection potions are quick to add.
 1. Replace the code with the new `Code.gs` and save.
 2. Run **setup** once: in the editor, or in the Sheet with **Sign-up board → Tidy up the tabs**.
    It restyles the tabs and builds the Roster; your sign-ups stay as they are. It also adds any tab
-   the Sheet doesn't have yet, such as **Settings**, **Consumables** and **Consumable items**.
+   the Sheet doesn't have yet, such as **Raiders**, **Settings**, **Consumables** and **Consumable
+   items**. A new Raiders tab starts with everyone who signed up for a raid so far.
    Coming from the dungeon version, it also moves the Sheet over to raids: the dungeon sign-ups and
    the old Archive go to a **Dungeon archive** tab, Signups gets its Status column, the Schedule
    starts over with the raid nights, and the Roster replaces the Overview. (Reopening the Sheet, or
